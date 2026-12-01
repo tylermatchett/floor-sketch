@@ -1,0 +1,819 @@
+{
+ "version": 1,
+ "notes": "Sizes are in feet (2.5) or feet-inches (\"2' 6\\\"\"). w runs left to right, h top to bottom. Optional: shape (\"circle\" or \"L\"), arm (L-shape depth), chairs (drawn around tables).",
+ "categories": [
+  {
+   "name": "Kitchen",
+   "items": [
+    {
+     "label": "Counter",
+     "w": 8,
+     "h": 2
+    },
+    {
+     "label": "Island",
+     "w": 6,
+     "h": 3
+    },
+    {
+     "label": "Fridge",
+     "w": 3,
+     "h": 2.5
+    },
+    {
+     "label": "Range",
+     "w": 2.5,
+     "h": "2' 2\""
+    },
+    {
+     "label": "Sink",
+     "w": 3,
+     "h": 2
+    },
+    {
+     "label": "Dishwasher",
+     "w": 2,
+     "h": 2
+    },
+    {
+     "label": "Pantry cabinet",
+     "w": 2,
+     "h": 2
+    },
+    {
+     "label": "Bar stool",
+     "w": 1.5,
+     "h": 1.5,
+     "shape": "circle"
+    },
+    {
+     "label": "Peninsula",
+     "w": 6,
+     "h": 2.5
+    },
+    {
+     "label": "Wall oven",
+     "w": 2.5,
+     "h": 2
+    },
+    {
+     "label": "Microwave cart",
+     "w": 2,
+     "h": 1.5
+    },
+    {
+     "label": "Chest freezer",
+     "w": 4,
+     "h": 2.5
+    },
+    {
+     "label": "Kitchen table, seats 2",
+     "w": 2.5,
+     "h": 2.5,
+     "shape": "circle",
+     "chairs": 2
+    }
+   ]
+  },
+  {
+   "name": "Dining",
+   "items": [
+    {
+     "label": "Table, seats 4",
+     "w": 4,
+     "h": 3,
+     "chairs": 4
+    },
+    {
+     "label": "Table, seats 6",
+     "w": 6,
+     "h": 3,
+     "chairs": 6
+    },
+    {
+     "label": "Table, seats 8",
+     "w": 8,
+     "h": 3.5,
+     "chairs": 8
+    },
+    {
+     "label": "Round table 4'",
+     "w": 4,
+     "h": 4,
+     "shape": "circle",
+     "chairs": 4
+    },
+    {
+     "label": "Table only",
+     "w": 6,
+     "h": 3,
+     "chairs": 0
+    },
+    {
+     "label": "Dining chair",
+     "w": 1.5,
+     "h": 1.75
+    },
+    {
+     "label": "Sideboard",
+     "w": 5,
+     "h": 1.5
+    },
+    {
+     "label": "Dining bench",
+     "w": 4,
+     "h": 1.5
+    },
+    {
+     "label": "China cabinet",
+     "w": 4,
+     "h": 1.5
+    },
+    {
+     "label": "Bar cart",
+     "w": 2.5,
+     "h": 1.5
+    }
+   ]
+  },
+  {
+   "name": "Living",
+   "items": [
+    {
+     "label": "Sofa",
+     "w": 7,
+     "h": 3
+    },
+    {
+     "label": "Loveseat",
+     "w": 5,
+     "h": 3
+    },
+    {
+     "label": "Sectional",
+     "w": 9,
+     "h": 7,
+     "shape": "L",
+     "arm": 3
+    },
+    {
+     "label": "Armchair",
+     "w": 3,
+     "h": 3
+    },
+    {
+     "label": "Footrest",
+     "w": 2.5,
+     "h": 2
+    },
+    {
+     "label": "Coffee table",
+     "w": 4,
+     "h": 2
+    },
+    {
+     "label": "End table",
+     "w": 2,
+     "h": 2
+    },
+    {
+     "label": "TV stand",
+     "w": 5,
+     "h": 1.5
+    },
+    {
+     "label": "TV 65\"",
+     "w": 4.75,
+     "h": "4\""
+    },
+    {
+     "label": "Bookshelf",
+     "w": 3,
+     "h": 1
+    },
+    {
+     "label": "Reading chair",
+     "w": 2.5,
+     "h": 2.5,
+     "shape": "circle"
+    },
+    {
+     "label": "Ottoman",
+     "w": 2,
+     "h": 2
+    },
+    {
+     "label": "Round ottoman",
+     "w": 2,
+     "h": 2,
+     "shape": "circle"
+    },
+    {
+     "label": "Recliner",
+     "w": 3,
+     "h": 3.5
+    },
+    {
+     "label": "Bookshelf, wide",
+     "w": 5,
+     "h": 1
+    },
+    {
+     "label": "Console table",
+     "w": 4,
+     "h": "1' 3\""
+    },
+    {
+     "label": "Media console",
+     "w": 6,
+     "h": 1.5
+    },
+    {
+     "label": "Wood stove",
+     "w": 2.5,
+     "h": 2.5
+    },
+    {
+     "label": "Fireplace with hearth",
+     "w": 5,
+     "h": 3
+    },
+    {
+     "label": "Piano",
+     "w": 5,
+     "h": 2
+    },
+    {
+     "label": "Floor lamp",
+     "w": 1,
+     "h": 1,
+     "shape": "circle"
+    },
+    {
+     "label": "Plant",
+     "w": 1.5,
+     "h": 1.5,
+     "shape": "circle"
+    },
+    {
+     "label": "Rug 5x8",
+     "w": 8,
+     "h": 5
+    },
+    {
+     "label": "Rug 8x10",
+     "w": 10,
+     "h": 8
+    }
+   ]
+  },
+  {
+   "name": "Bedroom",
+   "items": [
+    {
+     "label": "Queen bed",
+     "w": 5,
+     "h": "6' 8\""
+    },
+    {
+     "label": "King bed",
+     "w": "6' 4\"",
+     "h": "6' 8\""
+    },
+    {
+     "label": "Double bed",
+     "w": 4.5,
+     "h": "6' 3\""
+    },
+    {
+     "label": "Twin bed",
+     "w": "3' 3\"",
+     "h": "6' 3\""
+    },
+    {
+     "label": "Bedside table",
+     "w": 2,
+     "h": 1.5
+    },
+    {
+     "label": "Dresser",
+     "w": 5,
+     "h": "1' 8\""
+    },
+    {
+     "label": "Desk",
+     "w": 5,
+     "h": 2.5
+    },
+    {
+     "label": "Office chair",
+     "w": 2,
+     "h": 2,
+     "shape": "circle"
+    },
+    {
+     "label": "Nightstand",
+     "w": "1' 8\"",
+     "h": "1' 4\""
+    },
+    {
+     "label": "Chest of drawers",
+     "w": 3,
+     "h": 1.5
+    },
+    {
+     "label": "Wardrobe",
+     "w": 4,
+     "h": 2
+    },
+    {
+     "label": "Makeup vanity",
+     "w": 3.5,
+     "h": 1.5
+    },
+    {
+     "label": "Bed bench",
+     "w": 4,
+     "h": 1.5
+    },
+    {
+     "label": "Bunk bed",
+     "w": "3' 3\"",
+     "h": "6' 6\""
+    },
+    {
+     "label": "Crib",
+     "w": 2.5,
+     "h": 4.5
+    },
+    {
+     "label": "Full-length mirror",
+     "w": 2,
+     "h": "6\""
+    }
+   ]
+  },
+  {
+   "name": "Office",
+   "items": [
+    {
+     "label": "Desk",
+     "w": 5,
+     "h": 2.5
+    },
+    {
+     "label": "L desk",
+     "w": 5,
+     "h": 5,
+     "shape": "L",
+     "arm": 2
+    },
+    {
+     "label": "Standing desk",
+     "w": 5,
+     "h": 2.5
+    },
+    {
+     "label": "Office chair",
+     "w": 2,
+     "h": 2,
+     "shape": "circle"
+    },
+    {
+     "label": "Filing cabinet",
+     "w": "1' 3\"",
+     "h": 2
+    },
+    {
+     "label": "Bookshelf",
+     "w": 3,
+     "h": 1
+    },
+    {
+     "label": "Printer stand",
+     "w": 2,
+     "h": 1.5
+    },
+    {
+     "label": "Server rack",
+     "w": 2,
+     "h": 3.5
+    },
+    {
+     "label": "Guest sofa bed",
+     "w": 6.5,
+     "h": 3
+    }
+   ]
+  },
+  {
+   "name": "Bathroom",
+   "items": [
+    {
+     "label": "Toilet",
+     "w": "1' 8\"",
+     "h": 2.5
+    },
+    {
+     "label": "Vanity",
+     "w": 3,
+     "h": "1' 9\""
+    },
+    {
+     "label": "Double vanity",
+     "w": 5,
+     "h": "1' 9\""
+    },
+    {
+     "label": "Tub",
+     "w": 5,
+     "h": 2.5
+    },
+    {
+     "label": "Shower",
+     "w": 3,
+     "h": 3
+    },
+    {
+     "label": "Walk-in shower",
+     "w": 5,
+     "h": 3
+    },
+    {
+     "label": "Linen cabinet",
+     "w": 1.5,
+     "h": 1.5
+    },
+    {
+     "label": "Freestanding tub",
+     "w": 5.5,
+     "h": "2' 9\""
+    },
+    {
+     "label": "Pedestal sink",
+     "w": 2,
+     "h": 1.5
+    },
+    {
+     "label": "Corner shower",
+     "w": 3,
+     "h": 3
+    },
+    {
+     "label": "Tub/shower combo",
+     "w": 5,
+     "h": 2.5
+    }
+   ]
+  },
+  {
+   "name": "Laundry",
+   "items": [
+    {
+     "label": "Washer",
+     "w": "2' 3\"",
+     "h": "2' 9\""
+    },
+    {
+     "label": "Dryer",
+     "w": "2' 3\"",
+     "h": "2' 9\""
+    },
+    {
+     "label": "Stacked washer/dryer",
+     "w": "2' 3\"",
+     "h": "2' 9\""
+    },
+    {
+     "label": "Laundry sink",
+     "w": 2,
+     "h": 2
+    },
+    {
+     "label": "Folding counter",
+     "w": 5,
+     "h": 2
+    },
+    {
+     "label": "Washer + dryer pair",
+     "w": "4' 6\"",
+     "h": "2' 9\""
+    },
+    {
+     "label": "Utility shelving",
+     "w": 4,
+     "h": 1.5
+    },
+    {
+     "label": "Ironing board",
+     "w": "4' 6\"",
+     "h": "1' 3\""
+    },
+    {
+     "label": "Drying rack",
+     "w": 3,
+     "h": 2
+    },
+    {
+     "label": "Hamper",
+     "w": 1.5,
+     "h": 1.5,
+     "shape": "circle"
+    }
+   ]
+  },
+  {
+   "name": "Entry",
+   "items": [
+    {
+     "label": "Bench",
+     "w": 4,
+     "h": 1.5
+    },
+    {
+     "label": "Shoe rack",
+     "w": 3,
+     "h": 1
+    },
+    {
+     "label": "Coat rack",
+     "w": 1.5,
+     "h": 1.5,
+     "shape": "circle"
+    },
+    {
+     "label": "Boot tray",
+     "w": 2.5,
+     "h": "1' 3\""
+    },
+    {
+     "label": "Console table",
+     "w": 4,
+     "h": "1' 3\""
+    },
+    {
+     "label": "Cubby unit",
+     "w": 4,
+     "h": 1.5
+    }
+   ]
+  },
+  {
+   "name": "Bar & games",
+   "items": [
+    {
+     "label": "Bar counter",
+     "w": 8,
+     "h": 2
+    },
+    {
+     "label": "L bar counter",
+     "w": 8,
+     "h": 6,
+     "shape": "L",
+     "arm": 2
+    },
+    {
+     "label": "Back bar",
+     "w": 8,
+     "h": 1.5
+    },
+    {
+     "label": "Well station",
+     "w": 3,
+     "h": 2
+    },
+    {
+     "label": "Bar sink",
+     "w": 1.5,
+     "h": 1.5
+    },
+    {
+     "label": "Bar fridge",
+     "w": 2,
+     "h": 2
+    },
+    {
+     "label": "Ice machine",
+     "w": 1.5,
+     "h": 2
+    },
+    {
+     "label": "Kegerator",
+     "w": 2,
+     "h": "2' 3\""
+    },
+    {
+     "label": "Bar stool",
+     "w": 1.5,
+     "h": 1.5,
+     "shape": "circle"
+    },
+    {
+     "label": "Pub table",
+     "w": 2.5,
+     "h": 2.5,
+     "shape": "circle"
+    },
+    {
+     "label": "Pool table (7')",
+     "w": "7' 8\"",
+     "h": "4' 4\""
+    },
+    {
+     "label": "Ping pong table",
+     "w": 9,
+     "h": 5
+    },
+    {
+     "label": "Poker table",
+     "w": 4,
+     "h": 4,
+     "shape": "circle",
+     "chairs": 6
+    },
+    {
+     "label": "Arcade cabinet",
+     "w": 2,
+     "h": 3
+    },
+    {
+     "label": "Dart board area",
+     "w": 2,
+     "h": 8
+    }
+   ]
+  },
+  {
+   "name": "Fitness",
+   "items": [
+    {
+     "label": "Treadmill",
+     "w": 3,
+     "h": 7
+    },
+    {
+     "label": "Exercise bike",
+     "w": 2,
+     "h": 4
+    },
+    {
+     "label": "Rowing machine",
+     "w": 2,
+     "h": 8
+    },
+    {
+     "label": "Squat rack",
+     "w": 4,
+     "h": 4
+    },
+    {
+     "label": "Weight bench",
+     "w": 2,
+     "h": 4
+    },
+    {
+     "label": "Dumbbell rack",
+     "w": 4,
+     "h": 1.5
+    },
+    {
+     "label": "Yoga mat",
+     "w": 2,
+     "h": 6
+    }
+   ]
+  },
+  {
+   "name": "Utilities",
+   "items": [
+    {
+     "label": "Water heater",
+     "w": 2,
+     "h": 2,
+     "shape": "circle"
+    },
+    {
+     "label": "HRV",
+     "w": 2.5,
+     "h": 1.5
+    },
+    {
+     "label": "Electrical panel",
+     "w": 1.5,
+     "h": "6\""
+    },
+    {
+     "label": "Air handler",
+     "w": 2,
+     "h": 2
+    },
+    {
+     "label": "Shelving",
+     "w": 4,
+     "h": 1.5
+    }
+   ]
+  },
+  {
+   "name": "Garage & outdoor",
+   "items": [
+    {
+     "label": "Car",
+     "w": 6,
+     "h": 15
+    },
+    {
+     "label": "Truck",
+     "w": "6' 8\"",
+     "h": 19
+    },
+    {
+     "label": "Workbench",
+     "w": 6,
+     "h": 2.5
+    },
+    {
+     "label": "Tool chest",
+     "w": 3,
+     "h": 1.5
+    },
+    {
+     "label": "Snowblower",
+     "w": 2.5,
+     "h": 4.5
+    },
+    {
+     "label": "Lawn mower",
+     "w": 2,
+     "h": 5
+    },
+    {
+     "label": "BBQ",
+     "w": 4.5,
+     "h": 2
+    },
+    {
+     "label": "Patio table",
+     "w": 4,
+     "h": 4,
+     "shape": "circle",
+     "chairs": 4
+    },
+    {
+     "label": "Hot tub",
+     "w": 7,
+     "h": 7
+    },
+    {
+     "label": "Firewood rack",
+     "w": 4,
+     "h": 1.5
+    }
+   ]
+  },
+  {
+   "name": "Other",
+   "items": [
+    {
+     "label": "Stairs, 8' ceiling",
+     "w": 3,
+     "h": 11
+    },
+    {
+     "label": "Stairs, 9' ceiling",
+     "w": 3.5,
+     "h": 13
+    },
+    {
+     "label": "Closet rod",
+     "w": 5,
+     "h": 2
+    },
+    {
+     "label": "Bench",
+     "w": 4,
+     "h": 1.5
+    },
+    {
+     "label": "Stairs, L-shaped",
+     "w": 6,
+     "h": 6,
+     "shape": "L",
+     "arm": 3
+    },
+    {
+     "label": "Spiral stairs 5'",
+     "w": 5,
+     "h": 5,
+     "shape": "circle"
+    },
+    {
+     "label": "Chimney / chase",
+     "w": 2,
+     "h": 2
+    }
+   ]
+  }
+ ]
+}

@@ -42,8 +42,13 @@ aside[hidden]{display:none}
 .done{background:var(--chip);min-height:30px;padding:4px 12px}
 .sheet .presets{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin:6px 0 0}
 .sheet h3{margin:14px 0 0;font-size:13px;color:var(--muted);font-weight:600}
-#add{font-weight:600}
-#fab{display:none;position:absolute;right:14px;bottom:14px;background:var(--ink);color:var(--panel);font-weight:600;min-height:44px;padding:10px 16px;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+#fab{position:absolute;right:16px;bottom:16px;width:56px;height:56px;min-height:0;padding:0;border-radius:50%;justify-content:center;background:var(--accent);color:#fff;font-size:30px;font-weight:400;line-height:1;box-shadow:0 3px 12px rgba(0,0,0,.28)}
+#fab:hover{background:var(--accent);filter:brightness(1.08)}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin:10px 0 2px;padding-bottom:6px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.tabs button{flex:none;background:var(--chip)}
+.tabs button.active{background:var(--ink);color:var(--panel)}
+.addgrid{min-height:220px;align-content:start}
+.addnote{font-size:12px;color:var(--muted);margin:10px 0 0}
 aside h3{margin:0 0 10px;font-size:13px;color:var(--muted);font-weight:600}
 aside h3+h3,.gap{margin-top:16px}
 .field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
@@ -81,8 +86,7 @@ footer b{color:var(--ink);font-weight:600}
 @media (max-width:760px){
   main{flex-direction:column}
   aside{width:auto;border-left:0;border-top:1px solid var(--line);max-height:32vh;padding:10px 14px}
-  #hint,kbd,.brand,#add{display:none}
-  #fab{display:inline-flex}
+  #hint,kbd,.brand{display:none}
 }
 </style>
 </head>
@@ -100,7 +104,6 @@ footer b{color:var(--ink);font-weight:600}
     <button data-tool="measure" title="Measure (M)">Measure <kbd>M</kbd></button>
   </div>
   <button id="multi" title="Multi-select: tap to add or remove pieces, drag empty space to box-select (or hold Shift)">Multi</button>
-  <button id="add" title="Add furniture (A)">+ Add</button>
   <div class="sep"></div>
   <label class="lbl" for="snap">Snap
     <select id="snap">
@@ -126,7 +129,7 @@ footer b{color:var(--ink);font-weight:600}
     <canvas id="c"></canvas>
     <div id="empty"><div>Pick <b>Room</b> and drag to draw your first room.<br><small>Scroll or pinch to zoom. Drag empty space with Select to pan. Help explains the rest.</small></div></div>
     <div id="toast"></div>
-    <button id="fab" title="Add furniture">+ Add</button>
+    <button id="fab" title="Add furniture (A)" aria-label="Add furniture">+</button>
   </div>
   <aside id="panel"></aside>
 </main>
@@ -810,30 +813,42 @@ function fitView(){
   const pad = 70, s = clamp(Math.min((W - pad*2) / Math.max(b.w, 1), (H - pad*2) / Math.max(b.h, 1)), 2, 120);
   cam = {s, ox:W/2 - (b.x + b.w/2)*s, oy:H/2 - (b.y + b.h/2)*s}; requestRender(); save();
 }
-const PRESET_GROUPS = [
-  ['Bar', [
-    ['Bar counter', 8, 2], ['L bar counter', 8, 6, {shape:'L', arm:2}], ['Back bar', 8, 1.5], ['Well station', 3, 2],
-    ['Bar sink', 1.5, 1.5], ['Bar fridge', 2, 2], ['Kegerator', 2, 2.25], ['Bar stool', 1.5, 1.5, {shape:'circle'}],
-    ['Pub table', 2.5, 2.5, {shape:'circle'}], ['Pool table (7\')', 7.6667, 4.3333]]],
-  ['Living', [
-    ['Sofa', 7, 3], ['Loveseat', 5, 3], ['Sectional', 9, 7, {shape:'L', arm:3}], ['Armchair', 3, 3],
-    ['Coffee table', 4, 2], ['End table', 2, 2], ['TV stand', 5, 1.5], ['TV 65"', 4.75, 0.3333]]],
-  ['Dining', [
-    ['Table, seats 4', 4, 3, {chairs:4}], ['Table, seats 6', 6, 3, {chairs:6}], ['Table, seats 8', 8, 3.5, {chairs:8}], ['Round table 4\'', 4, 4, {shape:'circle', chairs:4}],
-    ['Table only', 6, 3, {chairs:0}], ['Dining chair', 1.5, 1.75]]],
-  ['Kitchen', [
-    ['Counter', 8, 2], ['Island', 6, 3], ['Fridge', 3, 2.5], ['Range', 2.5, 2.1667], ['Sink', 3, 2], ['Dishwasher', 2, 2]]],
-  ['Bedroom', [
-    ['Queen bed', 5, 6.6667], ['King bed', 6.3333, 6.6667], ['Double bed', 4.5, 6.25], ['Twin bed', 3.25, 6.25],
-    ['Bedside table', 2, 1.5], ['Dresser', 5, 1.6667], ['Desk', 5, 2.5], ['Office chair', 2, 2, {shape:'circle'}]]],
-  ['Bath & laundry', [
-    ['Toilet', 1.6667, 2.5], ['Vanity', 3, 1.75], ['Tub', 5, 2.5], ['Shower', 3, 3], ['Washer', 2.25, 2.25], ['Dryer', 2.25, 2.25]]],
-  ['Other', [['Stairs', 3, 11], ['Closet rod', 5, 2]]]
-];
-const PRESETS = PRESET_GROUPS.flatMap(([, list]) => list);
-function addPreset(i){
-  const [label, w, h, extra] = PRESETS[i], [cx, cy] = toW(W/2, H/2);
-  change(() => { const it = {id:nextId++, kind:'fixture', label, w, h, x:gsnap(cx - w/2), y:gsnap(cy - h/2), ...(extra || {})}; if (it.shape === 'L') it.corner = 0; items.push(it); selId = it.id; multi = []; });
+const DEFAULT_PRESETS = {"version":1,"notes":"Sizes are in feet (2.5) or feet-inches (\"2' 6\\\"\"). w runs left to right, h top to bottom. Optional: shape (\"circle\" or \"L\"), arm (L-shape depth), chairs (drawn around tables).","categories":[{"name":"Kitchen","items":[{"label":"Counter","w":8,"h":2},{"label":"Island","w":6,"h":3},{"label":"Fridge","w":3,"h":2.5},{"label":"Range","w":2.5,"h":"2' 2\""},{"label":"Sink","w":3,"h":2},{"label":"Dishwasher","w":2,"h":2},{"label":"Pantry cabinet","w":2,"h":2},{"label":"Bar stool","w":1.5,"h":1.5,"shape":"circle"},{"label":"Peninsula","w":6,"h":2.5},{"label":"Wall oven","w":2.5,"h":2},{"label":"Microwave cart","w":2,"h":1.5},{"label":"Chest freezer","w":4,"h":2.5},{"label":"Kitchen table, seats 2","w":2.5,"h":2.5,"shape":"circle","chairs":2}]},{"name":"Dining","items":[{"label":"Table, seats 4","w":4,"h":3,"chairs":4},{"label":"Table, seats 6","w":6,"h":3,"chairs":6},{"label":"Table, seats 8","w":8,"h":3.5,"chairs":8},{"label":"Round table 4'","w":4,"h":4,"shape":"circle","chairs":4},{"label":"Table only","w":6,"h":3,"chairs":0},{"label":"Dining chair","w":1.5,"h":1.75},{"label":"Sideboard","w":5,"h":1.5},{"label":"Dining bench","w":4,"h":1.5},{"label":"China cabinet","w":4,"h":1.5},{"label":"Bar cart","w":2.5,"h":1.5}]},{"name":"Living","items":[{"label":"Sofa","w":7,"h":3},{"label":"Loveseat","w":5,"h":3},{"label":"Sectional","w":9,"h":7,"shape":"L","arm":3},{"label":"Armchair","w":3,"h":3},{"label":"Footrest","w":2.5,"h":2},{"label":"Coffee table","w":4,"h":2},{"label":"End table","w":2,"h":2},{"label":"TV stand","w":5,"h":1.5},{"label":"TV 65\"","w":4.75,"h":"4\""},{"label":"Bookshelf","w":3,"h":1},{"label":"Reading chair","w":2.5,"h":2.5,"shape":"circle"},{"label":"Ottoman","w":2,"h":2},{"label":"Round ottoman","w":2,"h":2,"shape":"circle"},{"label":"Recliner","w":3,"h":3.5},{"label":"Bookshelf, wide","w":5,"h":1},{"label":"Console table","w":4,"h":"1' 3\""},{"label":"Media console","w":6,"h":1.5},{"label":"Wood stove","w":2.5,"h":2.5},{"label":"Fireplace with hearth","w":5,"h":3},{"label":"Piano","w":5,"h":2},{"label":"Floor lamp","w":1,"h":1,"shape":"circle"},{"label":"Plant","w":1.5,"h":1.5,"shape":"circle"},{"label":"Rug 5x8","w":8,"h":5},{"label":"Rug 8x10","w":10,"h":8}]},{"name":"Bedroom","items":[{"label":"Queen bed","w":5,"h":"6' 8\""},{"label":"King bed","w":"6' 4\"","h":"6' 8\""},{"label":"Double bed","w":4.5,"h":"6' 3\""},{"label":"Twin bed","w":"3' 3\"","h":"6' 3\""},{"label":"Bedside table","w":2,"h":1.5},{"label":"Dresser","w":5,"h":"1' 8\""},{"label":"Desk","w":5,"h":2.5},{"label":"Office chair","w":2,"h":2,"shape":"circle"},{"label":"Nightstand","w":"1' 8\"","h":"1' 4\""},{"label":"Chest of drawers","w":3,"h":1.5},{"label":"Wardrobe","w":4,"h":2},{"label":"Makeup vanity","w":3.5,"h":1.5},{"label":"Bed bench","w":4,"h":1.5},{"label":"Bunk bed","w":"3' 3\"","h":"6' 6\""},{"label":"Crib","w":2.5,"h":4.5},{"label":"Full-length mirror","w":2,"h":"6\""}]},{"name":"Office","items":[{"label":"Desk","w":5,"h":2.5},{"label":"L desk","w":5,"h":5,"shape":"L","arm":2},{"label":"Standing desk","w":5,"h":2.5},{"label":"Office chair","w":2,"h":2,"shape":"circle"},{"label":"Filing cabinet","w":"1' 3\"","h":2},{"label":"Bookshelf","w":3,"h":1},{"label":"Printer stand","w":2,"h":1.5},{"label":"Server rack","w":2,"h":3.5},{"label":"Guest sofa bed","w":6.5,"h":3}]},{"name":"Bathroom","items":[{"label":"Toilet","w":"1' 8\"","h":2.5},{"label":"Vanity","w":3,"h":"1' 9\""},{"label":"Double vanity","w":5,"h":"1' 9\""},{"label":"Tub","w":5,"h":2.5},{"label":"Shower","w":3,"h":3},{"label":"Walk-in shower","w":5,"h":3},{"label":"Linen cabinet","w":1.5,"h":1.5},{"label":"Freestanding tub","w":5.5,"h":"2' 9\""},{"label":"Pedestal sink","w":2,"h":1.5},{"label":"Corner shower","w":3,"h":3},{"label":"Tub/shower combo","w":5,"h":2.5}]},{"name":"Laundry","items":[{"label":"Washer","w":"2' 3\"","h":"2' 9\""},{"label":"Dryer","w":"2' 3\"","h":"2' 9\""},{"label":"Stacked washer/dryer","w":"2' 3\"","h":"2' 9\""},{"label":"Laundry sink","w":2,"h":2},{"label":"Folding counter","w":5,"h":2},{"label":"Washer + dryer pair","w":"4' 6\"","h":"2' 9\""},{"label":"Utility shelving","w":4,"h":1.5},{"label":"Ironing board","w":"4' 6\"","h":"1' 3\""},{"label":"Drying rack","w":3,"h":2},{"label":"Hamper","w":1.5,"h":1.5,"shape":"circle"}]},{"name":"Entry","items":[{"label":"Bench","w":4,"h":1.5},{"label":"Shoe rack","w":3,"h":1},{"label":"Coat rack","w":1.5,"h":1.5,"shape":"circle"},{"label":"Boot tray","w":2.5,"h":"1' 3\""},{"label":"Console table","w":4,"h":"1' 3\""},{"label":"Cubby unit","w":4,"h":1.5}]},{"name":"Bar & games","items":[{"label":"Bar counter","w":8,"h":2},{"label":"L bar counter","w":8,"h":6,"shape":"L","arm":2},{"label":"Back bar","w":8,"h":1.5},{"label":"Well station","w":3,"h":2},{"label":"Bar sink","w":1.5,"h":1.5},{"label":"Bar fridge","w":2,"h":2},{"label":"Ice machine","w":1.5,"h":2},{"label":"Kegerator","w":2,"h":"2' 3\""},{"label":"Bar stool","w":1.5,"h":1.5,"shape":"circle"},{"label":"Pub table","w":2.5,"h":2.5,"shape":"circle"},{"label":"Pool table (7')","w":"7' 8\"","h":"4' 4\""},{"label":"Ping pong table","w":9,"h":5},{"label":"Poker table","w":4,"h":4,"shape":"circle","chairs":6},{"label":"Arcade cabinet","w":2,"h":3},{"label":"Dart board area","w":2,"h":8}]},{"name":"Fitness","items":[{"label":"Treadmill","w":3,"h":7},{"label":"Exercise bike","w":2,"h":4},{"label":"Rowing machine","w":2,"h":8},{"label":"Squat rack","w":4,"h":4},{"label":"Weight bench","w":2,"h":4},{"label":"Dumbbell rack","w":4,"h":1.5},{"label":"Yoga mat","w":2,"h":6}]},{"name":"Utilities","items":[{"label":"Water heater","w":2,"h":2,"shape":"circle"},{"label":"HRV","w":2.5,"h":1.5},{"label":"Electrical panel","w":1.5,"h":"6\""},{"label":"Air handler","w":2,"h":2},{"label":"Shelving","w":4,"h":1.5}]},{"name":"Garage & outdoor","items":[{"label":"Car","w":6,"h":15},{"label":"Truck","w":"6' 8\"","h":19},{"label":"Workbench","w":6,"h":2.5},{"label":"Tool chest","w":3,"h":1.5},{"label":"Snowblower","w":2.5,"h":4.5},{"label":"Lawn mower","w":2,"h":5},{"label":"BBQ","w":4.5,"h":2},{"label":"Patio table","w":4,"h":4,"shape":"circle","chairs":4},{"label":"Hot tub","w":7,"h":7},{"label":"Firewood rack","w":4,"h":1.5}]},{"name":"Other","items":[{"label":"Stairs, 8' ceiling","w":3,"h":11},{"label":"Stairs, 9' ceiling","w":3.5,"h":13},{"label":"Closet rod","w":5,"h":2},{"label":"Bench","w":4,"h":1.5},{"label":"Stairs, L-shaped","w":6,"h":6,"shape":"L","arm":3},{"label":"Spiral stairs 5'","w":5,"h":5,"shape":"circle"},{"label":"Chimney / chase","w":2,"h":2}]}]};
+// Presets: built-in copy above, replaced by presets.json beside this page when it loads.
+function normalizePresets(d){
+  if (!d || !Array.isArray(d.categories)) return null;
+  const toFt = v => typeof v === 'number' ? v : parseLen(v);
+  const cats = [];
+  for (const c of d.categories) {
+    if (!c || typeof c.name !== 'string' || !Array.isArray(c.items)) continue;
+    const list = [];
+    for (const it of c.items) {
+      if (!it || typeof it.label !== 'string') continue;
+      const w = toFt(it.w), h = toFt(it.h);
+      if (!(w > 0 && h > 0 && w < 200 && h < 200)) continue;
+      const p = {label:it.label.slice(0, 60), w:r6(w), h:r6(h)};
+      if (it.shape === 'circle' || it.shape === 'L') p.shape = it.shape;
+      if (p.shape === 'L') { const a = toFt(it.arm); p.arm = a > 0 ? Math.min(a, w, h) : Math.min(w, h)/3; }
+      const ch = Math.floor(+it.chairs); if (ch > 0) p.chairs = Math.min(ch, 20);
+      list.push(p);
+    }
+    if (list.length) cats.push({name:c.name.slice(0, 40), items:list});
+  }
+  return cats.length ? cats : null;
+}
+let presetCats = normalizePresets(DEFAULT_PRESETS), presetSource = 'built-in';
+try { fetch('presets.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : null).then(d => { const c = normalizePresets(d); if (c) { presetCats = c; presetSource = 'presets.json'; } }).catch(() => {}); } catch(e) {}
+let addTab = 0;
+try { addTab = +localStorage.getItem('floor-sketch-addtab') || 0; } catch(e) {}
+function addPresetItem(p){
+  const [cx, cy] = toW(W/2, H/2);
+  change(() => {
+    const it = {id:nextId++, kind:'fixture', label:p.label, w:p.w, h:p.h, x:gsnap(cx - p.w/2), y:gsnap(cy - p.h/2)};
+    if (p.shape) it.shape = p.shape;
+    if (p.shape === 'L') { it.arm = p.arm; it.corner = 0; }
+    if (p.chairs) it.chairs = p.chairs;
+    items.push(it); selId = it.id; multi = [];
+  });
   setTool('select');
 }
 
@@ -855,10 +870,20 @@ const HELP_HTML = `<div class="help">
   <p>Lengths are line to line, like wall centrelines.</p>
   <p><b>Saving</b>: work is kept in this browser automatically. Save keeps a .json file, and Open loads it on any device.</p></div>`;
 function openAdd(){
-  openModal(`<h2>Add furniture</h2><p>Drops into the middle of the view. Resize or relabel it afterwards.</p>
-    ${(() => { let i = 0; return PRESET_GROUPS.map(([name, list]) => `<h3>${esc(name)}</h3><div class="presets">${list.map(p => `<button data-p="${i++}">${esc(p[0])}<small>${fmt(p[1])} × ${fmt(p[2])}${p[3] && p[3].shape === 'circle' ? ' round' : p[3] && p[3].shape === 'L' ? ' L-shape' : ''}${p[3] && p[3].chairs ? ` + ${p[3].chairs} chairs` : ''}</small></button>`).join('')}</div>`).join(''); })()}
-    <div class="actions"><button id="m-close">Close</button></div>`);
-  for (const b of $('sheet').querySelectorAll('[data-p]')) b.onclick = () => { closeModal(); addPreset(+b.dataset.p); };
+  if (addTab >= presetCats.length || addTab < 0) addTab = 0;
+  openModal('');
+  const draw = () => {
+    const cat = presetCats[addTab];
+    $('sheet').innerHTML = `<h2>Add furniture</h2>
+      <div class="tabs" role="tablist">${presetCats.map((c, i) => `<button role="tab" aria-selected="${i === addTab}" data-t="${i}"${i === addTab ? ' class="active"' : ''}>${esc(c.name)}</button>`).join('')}</div>
+      <div class="presets addgrid">${cat.items.map((p, i) => `<button data-i="${i}">${esc(p.label)}<small>${esc(fmt(p.w))} × ${esc(fmt(p.h))}${p.shape === 'circle' ? ' round' : p.shape === 'L' ? ' L-shape' : ''}${p.chairs ? ` + ${p.chairs} chairs` : ''}</small></button>`).join('')}</div>
+      <p class="addnote">Drops into the middle of the view. The list comes from ${presetSource === 'presets.json' ? 'presets.json next to this page' : 'the built-in set (add a presets.json next to the page to customise it)'}.</p>
+      <div class="actions"><button id="m-close">Close</button></div>`;
+    for (const b of $('sheet').querySelectorAll('[data-t]')) b.onclick = () => { addTab = +b.dataset.t; try { localStorage.setItem('floor-sketch-addtab', String(addTab)); } catch(e) {} draw(); const t = $('sheet').querySelector('.tabs .active'); if (t && t.scrollIntoView) t.scrollIntoView({block:'nearest', inline:'nearest'}); };
+    for (const b of $('sheet').querySelectorAll('[data-i]')) b.onclick = () => { closeModal(); addPresetItem(cat.items[+b.dataset.i]); };
+    $('m-close').onclick = closeModal;
+  };
+  draw();
 }
 function openHelp(){
   const hasRooms = items.some(i => i.kind === 'room');
@@ -962,7 +987,7 @@ $('multi').onclick = () => { multiMode = !multiMode; $('multi').classList.toggle
 $('fine').onclick = () => { fineMode = !fineMode; $('fine').classList.toggle('active', fineMode); toast(fineMode ? 'Inch steps on' : 'Inch steps off'); };
 $('pasteClip').onclick = () => pasteData(readClip());
 panel.addEventListener('click', e => { if (e.target.closest && e.target.closest('#a-copy')) copySel(false); });
-$('add').onclick = openAdd; $('fab').onclick = openAdd; $('help').onclick = openHelp;
+$('fab').onclick = openAdd; $('help').onclick = openHelp;
 $('undo').onclick = undo; $('redo').onclick = redo; $('fit').onclick = fitView;
 $('snap').onchange = e => { snapStep = parseFloat(e.target.value); save(); };
 $('dims').onclick = () => { showDims = !showDims; $('dims').textContent = `Dims ${showDims ? 'on' : 'off'}`; save(); requestRender(); };
