@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Floor Sketch</title>
+<style>
+/* VOICE: quiet drafting tool, gets out of the way
+   IDEA: a sheet of drafting paper with a pencil tray along the top
+   PICTURE: the canvas itself, edge to edge
+   COLOUR and TYPE: paper ground, graphite ink, one blue for selection; system sans
+   LAYOUT: toolbar top, canvas centre, properties at right (bottom sheet on phones) */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f5f4ef,#16181b);--panel:light-dark(#ffffff,#1f2226);--ink:light-dark(#1f1f1c,#e8e6e1);
+  --muted:light-dark(#6b6861,#9a978f);--line:light-dark(#dedbd2,#33373c);--chip:light-dark(#f0eee8,#2a2e33);--chip-h:light-dark(#e4e1d9,#353a40);
+  --accent:light-dark(#2463d6,#6ea0ff);--accent-soft:light-dark(#dfe9fb,#233554);
+  --c-room:light-dark(#ffffff,#22262b);--c-wall:light-dark(#22221f,#e8e6e1);--c-fix:light-dark(#ebe8e0,#30353b);--c-fixline:light-dark(#8c877c,#7d828a);
+  --c-grid:light-dark(#e7e4dc,#202328);--c-gridm:light-dark(#d6d2c7,#2c3036);--c-door:light-dark(#55524b,#b9b6ae);--c-win:light-dark(#3d87d0,#6fb2f0);--c-danger:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;height:100dvh;overflow:hidden;-webkit-user-select:none;user-select:none}
+.bar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto;flex:none;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+.brand{font-weight:700;margin-right:4px;flex:none;letter-spacing:-.01em}
+.group{display:flex;gap:2px;padding:2px;background:var(--chip);border-radius:9px;flex:none}
+.sep{width:1px;height:24px;background:var(--line);margin:0 3px;flex:none}
+button{font:inherit;border:0;background:transparent;color:var(--ink);min-height:34px;padding:6px 10px;border-radius:7px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;flex:none}
+button:hover{background:var(--chip-h)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.active{background:var(--ink);color:var(--panel)}
+button:disabled{opacity:.35;cursor:default;background:transparent}
+kbd{font:11px ui-monospace,Menlo,monospace;opacity:.5}
+.lbl{display:flex;align-items:center;gap:6px;color:var(--muted);flex:none}
+select{font:inherit;min-height:34px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink)}
+main{flex:1;display:flex;min-height:0}
+#wrap{flex:1;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+aside{width:270px;flex:none;background:var(--panel);border-left:1px solid var(--line);padding:14px;overflow-y:auto;-webkit-user-select:text;user-select:text}
+aside[hidden]{display:none}
+.phead{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 6px}.phead h3{margin:0}
+.done{background:var(--chip);min-height:30px;padding:4px 12px}
+.sheet .presets{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));margin:6px 0 0}
+.sheet h3{margin:14px 0 0;font-size:13px;color:var(--muted);font-weight:600}
+#add{font-weight:600}
+#fab{display:none;position:absolute;right:14px;bottom:14px;background:var(--ink);color:var(--panel);font-weight:600;min-height:44px;padding:10px 16px;border-radius:22px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+aside h3{margin:0 0 10px;font-size:13px;color:var(--muted);font-weight:600}
+aside h3+h3,.gap{margin-top:16px}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.field label{font-size:12px;color:var(--muted)}
+.field input:disabled{opacity:.55}
+.field input{font:inherit;font-size:16px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;width:100%;background:var(--panel);color:var(--ink)}
+.row{display:flex;gap:8px}.row .field{flex:1}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.actions button{background:var(--chip)}
+.actions button:hover{background:var(--chip-h)}
+.actions button.active{background:var(--ink);color:var(--panel)}
+.danger{color:var(--c-danger)}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.presets button{background:var(--chip);flex-direction:column;align-items:flex-start;gap:0;padding:6px 9px;font-size:13px;white-space:normal;text-align:left}
+.presets button:hover{background:var(--chip-h)}
+.presets small{color:var(--muted);font-size:11.5px}
+.help{font-size:13px;color:var(--muted)}
+.help p{margin:0 0 7px}.help b{color:var(--ink);font-weight:600}
+footer{flex:none;display:flex;gap:16px;padding:5px 12px;font-size:12.5px;color:var(--muted);background:var(--panel);border-top:1px solid var(--line);white-space:nowrap;overflow:hidden}
+footer b{color:var(--ink);font-weight:600}
+#hint{margin-left:auto;overflow:hidden;text-overflow:ellipsis}
+#toast{position:absolute;left:50%;bottom:16px;transform:translate(-50%,8px);background:var(--ink);color:var(--panel);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:var(--muted);font-size:15px;text-align:center;padding:20px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+#modal.show{display:flex}
+.sheet{background:var(--panel);color:var(--ink);border-radius:12px;padding:16px;width:min(720px,100%);max-height:90vh;overflow:auto;-webkit-user-select:text;user-select:text}
+.sheet h2{margin:0 0 6px;font-size:17px}
+.sheet p{margin:0 0 10px;color:var(--muted);font-size:13px}
+.sheet img{max-width:100%;border:1px solid var(--line);border-radius:6px;display:block}
+.sheet textarea{width:100%;height:220px;font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:7px;padding:8px;background:var(--bg);color:var(--ink)}
+.sheet .actions{justify-content:flex-end;margin:12px 0 0}
+.probe{position:absolute;width:0;height:0;overflow:hidden}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media (max-width:760px){
+  main{flex-direction:column}
+  aside{width:auto;border-left:0;border-top:1px solid var(--line);max-height:32vh;padding:10px 14px}
+  #hint,kbd,.brand,#add{display:none}
+  #fab{display:inline-flex}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <span class="brand">Floor Sketch</span>
+  <div class="group" id="tools">
+    <button data-tool="select" title="Select (V)">Select <kbd>V</kbd></button>
+    <button data-tool="room" title="Room (R)">Room <kbd>R</kbd></button>
+    <button data-tool="fixture" title="Fixture (F)">Fixture <kbd>F</kbd></button>
+    <button data-tool="door" title="Door (D)">Door <kbd>D</kbd></button>
+    <button data-tool="window" title="Window (W)">Window <kbd>W</kbd></button>
+    <button data-tool="wall" title="Wall section (I)">Wall <kbd>I</kbd></button>
+    <button data-tool="opening" title="Opening, a gap with no door (P)">Opening <kbd>P</kbd></button>
+    <button data-tool="measure" title="Measure (M)">Measure <kbd>M</kbd></button>
+  </div>
+  <button id="multi" title="Multi-select: tap to add or remove pieces, drag empty space to box-select (or hold Shift)">Multi</button>
+  <button id="add" title="Add furniture (A)">+ Add</button>
+  <div class="sep"></div>
+  <label class="lbl" for="snap">Snap
+    <select id="snap">
+      <option value="1">1'</option><option value="0.5">6"</option><option value="0.25">3"</option><option value="0.0833333333">1"</option><option value="0">Off</option>
+    </select>
+  </label>
+  <button id="fine" title="Move in 1-inch steps (or hold Alt / Option while dragging)">1"</button>
+  <div class="sep"></div>
+  <div class="group"><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button></div>
+  <button id="dims">Dims on</button>
+  <button id="fit" title="Zoom to fit">Fit</button>
+  <div class="sep"></div>
+  <button id="img">Image</button>
+  <button id="save" title="Save the project as a .json file (Ctrl+S)">Save</button>
+  <button id="paste" title="Open a saved .json file or pasted plan text">Open</button>
+  <button id="clear" class="danger">Clear</button>
+  <button id="help" title="Help (?)">Help</button>
+  <input type="file" id="file" accept=".json,application/json,text/plain" hidden>
+</div>
+<main>
+  <div id="wrap">
+    <canvas id="c"></canvas>
+    <div id="empty"><div>Pick <b>Room</b> and drag to draw your first room.<br><small>Scroll or pinch to zoom. Drag empty space with Select to pan. Help explains the rest.</small></div></div>
+    <div id="toast"></div>
+    <button id="fab" title="Add furniture">+ Add</button>
+  </div>
+  <aside id="panel"></aside>
+</main>
+<footer><span id="overall"></span><span id="pos"></span><span id="zoom"></span><span id="hint"></span></footer>
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="probe" id="probes"></div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const canvas = $('c'), ctx = canvas.getContext('2d'), wrap = $('wrap'), panel = $('panel');
+const KEY = 'floor-sketch-v1', MIN = 0.5;
+
+let items = [], nextId = 1, cam = {ox:0, oy:0, s:22}, camLoaded = false;
+let tool = 'select', selId = null, multi = [], multiMode = false, snapStep = 0.5, showDims = true;
+let draft = null, marquee = null, measure = null, ghost = null, guides = [], act = null, pinch = null;
+let undoStack = [], redoStack = [], pending = null, lastDoorStyle = 'swing', fine = false, fineMode = false;
+let W = 0, H = 0, dpr = 1, spaceDown = false, camReady = false;
+const pointers = new Map();
+
+/* ---------- colours (resolved from CSS so both themes work) ---------- */
+const CKEYS = ['bg','c-room','c-wall','c-fix','c-fixline','c-grid','c-gridm','c-door','c-win','accent','accent-soft','ink','muted','panel'];
+const probes = {};
+for (const k of CKEYS) { const s = document.createElement('span'); s.style.color = `var(--${k})`; $('probes').appendChild(s); probes[k] = s; }
+let C = {};
+function readColors(){ for (const k of CKEYS) C[k] = getComputedStyle(probes[k]).color; requestRender(); }
+new MutationObserver(readColors).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme','class','style']});
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors); } catch(e) {}
+
+/* ---------- helpers ---------- */
+const r6 = v => Math.round(v*1e6)/1e6;
+const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+const byId = id => items.find(i => i.id === id);
+const isRect = i => !!i && (i.kind === 'room' || i.kind === 'fixture');
+const isOpening = i => !!i && (i.kind === 'door' || i.kind === 'window' || i.kind === 'opening');
+const isWall = i => !!i && i.kind === 'wall';
+const wallH = w => w.y1 === w.y2;
+const wallBox = w => ({x:Math.min(w.x1, w.x2), y:Math.min(w.y1, w.y2), w:Math.abs(w.x2 - w.x1), h:Math.abs(w.y2 - w.y1)});
+const wallLen = w => Math.abs(w.x2 - w.x1) + Math.abs(w.y2 - w.y1);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmt(v){
+  const neg = v < 0; let inches = Math.round(Math.abs(v)*12);
+  const ft = Math.floor(inches/12), inch = inches % 12;
+  return (neg ? '-' : '') + (inch ? `${ft}' ${inch}"` : `${ft}'`);
+}
+function parseLen(str){
+  str = String(str).trim().replace(/[’′‘]/g, "'").replace(/[”″“]/g, '"');
+  if (!str) return NaN;
+  let m = str.match(/^(\d+(?:\.\d+)?)\s*(?:"|in)$/i);
+  if (m) return parseFloat(m[1]) / 12;
+  m = str.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft)?\s*-?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/i);
+  if (m) return parseFloat(m[1]) + (m[2] ? parseFloat(m[2]) / 12 : 0);
+  return NaN;
+}
+const area = it => { const a = Math.round(it.w*it.h*10)/10; return Number.isInteger(a) ? a : a.toFixed(1); };
+const toS = (x,y) => [x*cam.s + cam.ox, y*cam.s + cam.oy];
+const toW = (px,py) => [(px-cam.ox)/cam.s, (py-cam.oy)/cam.s];
+function pos(e){ const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+const inside = (f, r) => f.x >= r.x-1e-6 && f.y >= r.y-1e-6 && f.x+f.w <= r.x+r.w+1e-6 && f.y+f.h <= r.y+r.h+1e-6;
+let toastT;
+function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
+
+/* ---------- storage + history ---------- */
+let saveT;
+function save(){ clearTimeout(saveT); saveT = setTimeout(saveNow, 250); }
+function saveNow(){ try { localStorage.setItem(KEY, JSON.stringify({items, nextId, cam, snapStep, showDims})); } catch(e) {} }
+function load(){
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d && Array.isArray(d.items)) {
+      items = d.items; nextId = d.nextId || items.reduce((m,i) => Math.max(m, i.id), 0) + 1;
+      if (d.cam && isFinite(d.cam.s)) { cam = d.cam; camLoaded = true; }
+      if (d.snapStep != null) snapStep = d.snapStep;
+      if (d.showDims != null) showDims = d.showDims;
+    }
+  } catch(e) {}
+}
+const snap = () => JSON.stringify(items);
+function begin(){ if (pending === null) pending = snap(); }
+function end(){
+  if (pending === null) return;
+  normalizeOpenings();
+  const now = snap();
+  if (now !== pending) { undoStack.push(pending); if (undoStack.length > 300) undoStack.shift(); redoStack = []; save(); }
+  pending = null; updateUndo();
+}
+function change(fn){ begin(); fn(); end(); refresh(); }
+function undo(){ if (!undoStack.length) return; cancelAction(); redoStack.push(snap()); items = JSON.parse(undoStack.pop()); afterHistory(); }
+function redo(){ if (!redoStack.length) return; cancelAction(); undoStack.push(snap()); items = JSON.parse(redoStack.pop()); afterHistory(); }
+function afterHistory(){ selId = byId(selId) ? selId : null; multi = multi.filter(id => byId(id)); if (multi.length === 1) { selId = multi[0]; multi = []; } save(); refresh(); }
+function updateUndo(){ $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length; }
+function refresh(){ updateUndo(); renderPanel(); requestRender(); }
+
+/* ---------- snapping ---------- */
+function edgesOn(axis, excl){
+  const out = [];
+  for (const it of items) { if (excl.has(it.id)) continue;
+    if (isRect(it)) { if (axis === 'x') out.push(it.x, it.x + it.w); else out.push(it.y, it.y + it.h); }
+    else if (isWall(it)) { if (axis === 'x') out.push(it.x1, it.x2); else out.push(it.y1, it.y2); } }
+  return out;
+}
+const gsnap = v => { const st = fine ? 1/12 : snapStep; return st ? r6(Math.round(v / st) * st) : r6(v); };
+const NONE = new Set();
+function snapCoord(v, axis, excl){
+  if (fine) return gsnap(v); // inch mode: no magnet to nearby edges
+  let best = null, bd = 8 / cam.s;
+  for (const e of edgesOn(axis, excl)) { const d = Math.abs(e - v); if (d < bd) { bd = d; best = e; } }
+  if (best !== null) { guides.push({axis, v:best}); return best; }
+  return gsnap(v);
+}
+function snapSpan(start, size, axis, excl){
+  if (fine) return gsnap(start);
+  const th = 8 / cam.s; let bestD = null, bestE = null;
+  for (const e of edgesOn(axis, excl)) for (const d of [e - start, e - (start + size)])
+    if (Math.abs(d) < th && (bestD === null || Math.abs(d) < Math.abs(bestD))) { bestD = d; bestE = e; }
+  if (bestD !== null) { guides.push({axis, v:bestE}); return r6(start + bestD); }
+  return gsnap(start);
+}
+
+/* ---------- openings ---------- */
+function opGeom(o){
+  const r = byId(o.host); if (!r) return null;
+  if (isWall(r)) {
+    const horiz = wallH(r), b = wallBox(r), len = wallLen(r), w = Math.min(o.w, len), off = clamp(o.off, w/2, len - w/2);
+    const a0 = (horiz ? b.x : b.y) + off - w/2;
+    return {horiz, a0, a1:a0 + w, c:horiz ? r.y1 : r.x1, n:1, w};
+  }
+  const horiz = o.side === 't' || o.side === 'b', len = horiz ? r.w : r.h;
+  const w = Math.min(o.w, len), off = clamp(o.off, w/2, len - w/2);
+  const a0 = (horiz ? r.x : r.y) + off - w/2;
+  const c = o.side === 't' ? r.y : o.side === 'b' ? r.y + r.h : o.side === 'l' ? r.x : r.x + r.w;
+  const n = (o.side === 't' || o.side === 'l') ? 1 : -1;
+  return {horiz, a0, a1:a0 + w, c, n, w};
+}
+const ptOf = (g, a, perp = 0) => g.horiz ? [a, g.c + perp] : [g.c + perp, a];
+function nearestEdge(wx, wy, thPx){
+  let best = null, bd = thPx / cam.s;
+  for (const r of items) { if (r.kind !== 'room') continue;
+    for (const [side, s0, s1, c, horiz] of [['t',r.x,r.x+r.w,r.y,1],['b',r.x,r.x+r.w,r.y+r.h,1],['l',r.y,r.y+r.h,r.x,0],['r',r.y,r.y+r.h,r.x+r.w,0]]) {
+      const a = horiz ? wx : wy, p = horiz ? wy : wx, ca = clamp(a, s0, s1), d = Math.hypot(a - ca, p - c);
+      if (d < bd) { bd = d; best = {room:r, side, along:ca - s0, len:s1 - s0}; }
+    }
+  }
+  for (const w of items) { if (!isWall(w)) continue;
+    const horiz = wallH(w), b = wallBox(w), s0 = horiz ? b.x : b.y, s1 = s0 + wallLen(w), c = horiz ? w.y1 : w.x1;
+    const a = horiz ? wx : wy, p = horiz ? wy : wx, ca = clamp(a, s0, s1), d = Math.hypot(a - ca, p - c);
+    if (d < bd) { bd = d; best = {room:w, side:'w', along:ca - s0, len:s1 - s0}; }
+  }
+  return best;
+}
+function placeOpening(o, edge, along){
+  o.host = edge.room.id; o.side = edge.side;
+  const w = Math.min(o.w, edge.len);
+  o.off = r6(clamp(gsnap(along), w/2, edge.len - w/2));
+}
+function normalizeOpenings(){
+  items = items.filter(o => !isOpening(o) || byId(o.host));
+  for (const o of items) { if (!isOpening(o)) continue;
+    const r = byId(o.host), len = isWall(r) ? wallLen(r) : (o.side === 't' || o.side === 'b') ? r.w : r.h;
+    o.w = r6(Math.min(o.w, len)); o.off = r6(clamp(o.off, o.w/2, len - o.w/2)); }
+}
+
+/* ---------- hit testing ---------- */
+function hitOpening(wx, wy, tolPx){
+  const t = tolPx / cam.s;
+  for (let i = items.length - 1; i >= 0; i--) { const o = items[i]; if (!isOpening(o)) continue;
+    const g = opGeom(o); if (!g) continue;
+    const a = g.horiz ? wx : wy, p = g.horiz ? wy : wx;
+    if (a >= g.a0 - t && a <= g.a1 + t && Math.abs(p - g.c) <= t) return o;
+    if (o.kind === 'door' && (!o.style || o.style === 'swing' || o.style === 'double')) { const pp = (p - g.c) * g.n * (o.swing ? -1 : 1);
+      if (a >= g.a0 && a <= g.a1 && pp >= 0 && pp <= g.w * 0.7) return o; }
+  }
+  return null;
+}
+function lCut(f){ // world rect removed from the bounding box of an L-shaped piece
+  const a = Math.min(f.arm || 3, f.w, f.h), c = f.corner || 0, {x, y, w, h} = f;
+  return [[x + a, y + a, x + w, y + h], [x, y + a, x + w - a, y + h], [x, y, x + w - a, y + h - a], [x + a, y, x + w, y + h - a]][c];
+}
+function inShape(it, wx, wy){
+  if (!(wx >= it.x && wx <= it.x + it.w && wy >= it.y && wy <= it.y + it.h)) return false;
+  if (it.shape === 'circle') { const dx = (wx - it.x - it.w/2) / (it.w/2), dy = (wy - it.y - it.h/2) / (it.h/2); return dx*dx + dy*dy <= 1.05; }
+  if (it.shape === 'L') { const [x0, y0, x1, y1] = lCut(it); return !(wx > x0 && wx < x1 && wy > y0 && wy < y1); }
+  return true;
+}
+function labelBox(f){ // where an L-shaped piece puts its label: the longer arm
+  if (f.shape !== 'L') return f;
+  const a = Math.min(f.arm || 3, f.w, f.h), c = f.corner || 0;
+  if (f.w >= f.h) return {x:f.x, y:(c === 0 || c === 1) ? f.y : f.y + f.h - a, w:f.w, h:a};
+  return {x:(c === 0 || c === 3) ? f.x : f.x + f.w - a, y:f.y, w:a, h:f.h};
+}
+function shapePath(it){
+  const [x, y, w, h] = rectS(it);
+  ctx.beginPath();
+  if (it.shape === 'circle') { ctx.ellipse(x + w/2, y + h/2, w/2, h/2, 0, 0, Math.PI*2); return; }
+  if (it.shape === 'L') {
+    const a = Math.min(it.arm || 3, it.w, it.h) * cam.s, c = it.corner || 0;
+    const pts = [
+      [[x,y],[x+w,y],[x+w,y+a],[x+a,y+a],[x+a,y+h],[x,y+h]],
+      [[x,y],[x+w,y],[x+w,y+h],[x+w-a,y+h],[x+w-a,y+a],[x,y+a]],
+      [[x+w,y],[x+w,y+h],[x,y+h],[x,y+h-a],[x+w-a,y+h-a],[x+w-a,y]],
+      [[x,y],[x+a,y],[x+a,y+h-a],[x+w,y+h-a],[x+w,y+h],[x,y+h]]][c];
+    ctx.moveTo(...pts[0]); for (const p of pts.slice(1)) ctx.lineTo(...p); ctx.closePath(); return;
+  }
+  ctx.rect(x, y, w, h);
+}
+function hitRect(wx, wy, kind){
+  let best = null, ba = Infinity;
+  for (const it of items) { if (it.kind !== kind) continue;
+    if (inShape(it, wx, wy) && it.w*it.h <= ba) { ba = it.w*it.h; best = it; } }
+  return best;
+}
+function hitWall(wx, wy, tolPx){
+  const t = Math.max(tolPx, 5) / cam.s;
+  for (let i = items.length - 1; i >= 0; i--) { const w = items[i]; if (!isWall(w)) continue;
+    const b = wallBox(w); if (wx >= b.x - t && wx <= b.x + b.w + t && wy >= b.y - t && wy <= b.y + b.h + t) return w; }
+  return null;
+}
+function hitWallEnd(px, py, tol){
+  const w = byId(selId); if (!isWall(w)) return 0;
+  for (const k of [1, 2]) { const [sx, sy] = toS(w['x' + k], w['y' + k]); if (Math.hypot(px - sx, py - sy) <= tol) return k; }
+  return 0;
+}
+const hitTest = (wx, wy, tol) => hitOpening(wx, wy, tol) || hitWall(wx, wy, tol) || hitRect(wx, wy, 'fixture') || hitRect(wx, wy, 'room');
+const selIds = () => selId !== null ? [selId] : multi.slice();
+const isSel = id => selId === id || multi.includes(id);
+function setSel(ids){
+  ids = [...new Set(ids)].filter(id => byId(id));
+  if (ids.length <= 1) { selId = ids.length ? ids[0] : null; multi = []; }
+  else { selId = null; multi = ids; }
+  renderPanel(); requestRender();
+}
+const groupIds = it => it.group ? items.filter(i => i.group === it.group).map(i => i.id) : [it.id];
+const selRects = () => selIds().map(byId).filter(isRect);
+const selShapes = () => selIds().map(byId).filter(i => isRect(i) || isWall(i));
+const boxOf = i => isWall(i) ? wallBox(i) : i;
+function withContents(rects){
+  const list = [...rects];
+  for (const r of rects) if (r.kind === 'room') for (const f of items) if (f.kind === 'fixture' && inside(f, r) && !list.includes(f)) list.push(f);
+  return list;
+}
+const HANDLES = ['nw','n','ne','e','se','s','sw','w'];
+function handlePos(it, h){
+  return [h.includes('w') ? it.x : h.includes('e') ? it.x + it.w : it.x + it.w/2,
+          h.includes('n') ? it.y : h.includes('s') ? it.y + it.h : it.y + it.h/2];
+}
+function hitHandle(px, py, tol){
+  const it = byId(selId); if (!isRect(it) || it.locked) return null;
+  for (const h of HANDLES) { const [sx, sy] = toS(...handlePos(it, h)); if (Math.abs(px - sx) <= tol && Math.abs(py - sy) <= tol) return h; }
+  return null;
+}
+const CURS = {nw:'nwse-resize', se:'nwse-resize', ne:'nesw-resize', sw:'nesw-resize', n:'ns-resize', s:'ns-resize', e:'ew-resize', w:'ew-resize'};
+function setCursor(c){ canvas.style.cursor = c; }
+
+/* ---------- pointer input ---------- */
+canvas.addEventListener('pointerdown', e => {
+  if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur();
+  canvas.setPointerCapture(e.pointerId);
+  const [px, py] = pos(e);
+  pointers.set(e.pointerId, {x:px, y:py});
+  if (pointers.size === 2) {
+    cancelAction();
+    const [a, b] = [...pointers.values()];
+    pinch = {d0:Math.max(1, Math.hypot(a.x-b.x, a.y-b.y)), m0:{x:(a.x+b.x)/2, y:(a.y+b.y)/2}, cam0:{...cam}};
+    return;
+  }
+  if (pointers.size > 2 || pinch) return;
+  startAction(e, px, py);
+});
+
+function startAction(e, px, py){
+  fine = e.altKey || fineMode;
+  const [wx, wy] = toW(px, py), touch = e.pointerType === 'touch', tol = touch ? 16 : 7;
+  guides = []; ghost = null;
+  const base = {px, py, moved:false};
+  if (e.button === 1 || e.button === 2 || spaceDown) { act = {...base, type:'pan', ox:cam.ox, oy:cam.oy}; setCursor('grabbing'); return; }
+  if (tool === 'select') {
+    const additive = e.shiftKey || multiMode;
+    const we = additive ? 0 : hitWallEnd(px, py, tol + 4);
+    if (we) { const w = byId(selId); begin(); act = {...base, type:'wallend', id:w.id, k:we}; return; }
+    const h = additive ? null : hitHandle(px, py, tol + 2);
+    if (h) { const it = byId(selId); begin(); act = {...base, type:'resize', h, id:it.id, orig:{x:it.x, y:it.y, w:it.w, h:it.h}}; return; }
+    const hit = hitTest(wx, wy, tol);
+    if (hit && isOpening(hit)) { setSel([hit.id]); begin(); act = startDrag(hit, wx, wy, base); return; }
+    const mouse = e.pointerType === 'mouse';
+    if (hit && isWall(hit) && !additive && !(multi.length && isSel(hit.id))) { setSel([hit.id]); act = {...base, type:'wallpick', id:hit.id, wx, wy, orig:{...hit}}; return; }
+    if (hit && hit.locked && mouse && !additive) { act = {...base, type:'marquee', roomTap:hit.id, add:false}; marquee = {x0:wx, y0:wy, x1:wx, y1:wy}; return; }
+    if (hit) {
+      const ids = groupIds(hit);
+      if (additive && hit.kind === 'room') { act = {...base, type:'marquee', roomTap:hit.id, add:true}; marquee = {x0:wx, y0:wy, x1:wx, y1:wy}; return; }
+      if (additive) { const already = ids.every(isSel); if (!already) setSel([...selIds(), ...ids]); act = {...base, type:'pick', ids, toggleOff:already, wx, wy}; return; }
+      if (!isSel(hit.id)) setSel(ids);
+      act = {...base, type:'pick', wx, wy}; return;
+    }
+    if (additive || mouse) { act = {...base, type:'marquee', add:additive}; marquee = {x0:wx, y0:wy, x1:wx, y1:wy}; return; }
+    if (selIds().length) setSel([]);
+    act = {...base, type:'pan', ox:cam.ox, oy:cam.oy}; setCursor('grabbing'); return;
+  }
+  if (tool === 'wall') {
+    const x = snapCoord(wx, 'x', NONE), y = snapCoord(wy, 'y', NONE);
+    act = {...base, type:'drawwall'}; draft = {kind:'wall', x1:x, y1:y, x2:x, y2:y}; requestRender(); return;
+  }
+  if (tool === 'room' || tool === 'fixture') {
+    const x = snapCoord(wx, 'x', NONE), y = snapCoord(wy, 'y', NONE);
+    act = {...base, type:'draw', x0:x, y0:y}; draft = {kind:tool, x, y, w:0, h:0}; requestRender(); return;
+  }
+  if (tool === 'door' || tool === 'window' || tool === 'opening') {
+    const hit = hitOpening(wx, wy, tol);
+    if (hit) { setSel([hit.id]); begin(); act = startDrag(hit, wx, wy, base); return; }
+    const edge = nearestEdge(wx, wy, touch ? 28 : 18);
+    if (!edge) { toast(`Click on a wall to add ${tool === 'opening' ? 'an opening' : 'a ' + tool}`); return; }
+    begin();
+    const o = {id:nextId++, kind:tool, host:edge.room.id, side:edge.side, off:0, w:3, hinge:0, swing:0};
+    if (tool === 'door' && lastDoorStyle !== 'swing') o.style = lastDoorStyle;
+    placeOpening(o, edge, edge.along); items.push(o); selId = o.id; multi = []; renderPanel();
+    act = {...base, type:'slide', id:o.id, host0:o.host, side0:o.side, grab:0, moved:true}; requestRender(); return;
+  }
+  if (tool === 'measure') {
+    const x = snapCoord(wx, 'x', NONE), y = snapCoord(wy, 'y', NONE);
+    measure = {x1:x, y1:y, x2:x, y2:y}; act = {...base, type:'measure'}; requestRender();
+  }
+}
+function startDrag(hit, wx, wy, base){
+  if (isOpening(hit)) {
+    const g = opGeom(hit), r = byId(hit.host);
+    const along = (g.horiz ? wx - r.x : wy - r.y);
+    return {...base, type:'slide', id:hit.id, host0:hit.host, side0:hit.side, grab:along - hit.off};
+  }
+}
+
+canvas.addEventListener('pointermove', e => {
+  const [px, py] = pos(e);
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, {x:px, y:py});
+  if (pinch) {
+    if (pointers.size >= 2) {
+      const [a, b] = [...pointers.values()], c0 = pinch.cam0;
+      const d = Math.hypot(a.x-b.x, a.y-b.y), m = {x:(a.x+b.x)/2, y:(a.y+b.y)/2};
+      const s = clamp(c0.s * d / pinch.d0, 2, 300), wx = (pinch.m0.x - c0.ox) / c0.s, wy = (pinch.m0.y - c0.oy) / c0.s;
+      cam.s = s; cam.ox = m.x - wx*s; cam.oy = m.y - wy*s; requestRender();
+    }
+    return;
+  }
+  fine = e.altKey || fineMode;
+  const [wx, wy] = toW(px, py);
+  $('pos').textContent = e.pointerType === 'mouse' ? `x ${fmt(wx)}  y ${fmt(wy)}` : '';
+  if (!act) { hover(e, px, py, wx, wy); return; }
+  if (!act.moved) { if (Math.hypot(px - act.px, py - act.py) < 3) return; act.moved = true; }
+  guides = [];
+  const a = act;
+  if (a.type === 'pick') {
+    const shapes = selShapes();
+    if (!shapes.length || shapes.some(r => r.locked)) { a.type = 'pan'; a.ox = cam.ox; a.oy = cam.oy; setCursor('grabbing'); }
+    else { begin(); const list = withContents(shapes); Object.assign(a, {type:'move', bb:bounds(shapes), orig:list.map(g => ({...g})), excl:new Set(list.map(g => g.id))}); }
+  }
+  if (a.type === 'pan') { cam.ox = a.ox + px - a.px; cam.oy = a.oy + py - a.py; }
+  else if (a.type === 'draw') {
+    const x = snapCoord(wx, 'x', NONE), y = snapCoord(wy, 'y', NONE);
+    draft.x = Math.min(a.x0, x); draft.y = Math.min(a.y0, y); draft.w = Math.abs(x - a.x0); draft.h = Math.abs(y - a.y0);
+  }
+  else if (a.type === 'move') {
+    const b = a.bb, nx = snapSpan(b.x + wx - a.wx, b.w, 'x', a.excl), ny = snapSpan(b.y + wy - a.wy, b.h, 'y', a.excl);
+    const dx = nx - b.x, dy = ny - b.y;
+    for (const g of a.orig) { const t = byId(g.id);
+      if (isWall(t)) { t.x1 = r6(g.x1 + dx); t.x2 = r6(g.x2 + dx); t.y1 = r6(g.y1 + dy); t.y2 = r6(g.y2 + dy); }
+      else { t.x = r6(g.x + dx); t.y = r6(g.y + dy); } }
+  }
+  else if (a.type === 'resize') {
+    const it = byId(a.id), o = a.orig, ex = new Set([it.id]);
+    let L = o.x, R = o.x + o.w, T = o.y, B = o.y + o.h;
+    if (a.h.includes('w')) L = Math.min(snapCoord(wx, 'x', ex), R - MIN);
+    if (a.h.includes('e')) R = Math.max(snapCoord(wx, 'x', ex), L + MIN);
+    if (a.h.includes('n')) T = Math.min(snapCoord(wy, 'y', ex), B - MIN);
+    if (a.h.includes('s')) B = Math.max(snapCoord(wy, 'y', ex), T + MIN);
+    it.x = r6(L); it.y = r6(T); it.w = r6(R - L); it.h = r6(B - T);
+  }
+  else if (a.type === 'slide') {
+    const o = byId(a.id), edge = nearestEdge(wx, wy, 40);
+    if (edge) placeOpening(o, edge, edge.along - (edge.room.id === a.host0 && edge.side === a.side0 ? a.grab : 0));
+  }
+  else if (a.type === 'marquee') { marquee.x1 = wx; marquee.y1 = wy; }
+  else if (a.type === 'drawwall') {
+    let x = snapCoord(wx, 'x', NONE), y = snapCoord(wy, 'y', NONE);
+    if (Math.abs(x - draft.x1) >= Math.abs(y - draft.y1)) y = draft.y1; else x = draft.x1;
+    draft.x2 = x; draft.y2 = y;
+  }
+  else if (a.type === 'wallpick' || a.type === 'wallmove') {
+    if (a.type === 'wallpick') { begin(); a.type = 'wallmove'; }
+    const w = byId(a.id), o = a.orig, b = wallBox(o), ex = new Set([w.id]);
+    const nx = snapSpan(b.x + wx - a.wx, b.w, 'x', ex), ny = snapSpan(b.y + wy - a.wy, b.h, 'y', ex), dx = nx - b.x, dy = ny - b.y;
+    w.x1 = r6(o.x1 + dx); w.x2 = r6(o.x2 + dx); w.y1 = r6(o.y1 + dy); w.y2 = r6(o.y2 + dy);
+  }
+  else if (a.type === 'wallend') {
+    const w = byId(a.id), k = a.k, other = k === 1 ? 2 : 1, ex = new Set([w.id]);
+    if (wallH(w)) { let x = snapCoord(wx, 'x', ex); if (Math.abs(x - w['x' + other]) < MIN) x = w['x' + other] + (x >= w['x' + other] ? MIN : -MIN); w['x' + k] = r6(x); }
+    else { let y = snapCoord(wy, 'y', ex); if (Math.abs(y - w['y' + other]) < MIN) y = w['y' + other] + (y >= w['y' + other] ? MIN : -MIN); w['y' + k] = r6(y); }
+  }
+  else if (a.type === 'measure') {
+    let x = snapCoord(wx, 'x', NONE), y = snapCoord(wy, 'y', NONE);
+    if (e.shiftKey) { if (Math.abs(x - measure.x1) > Math.abs(y - measure.y1)) y = measure.y1; else x = measure.x1; }
+    measure.x2 = x; measure.y2 = y;
+  }
+  requestRender();
+});
+
+function onUp(e){
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size < 2) { pinch = null; save(); } return; }
+  if (!act) return;
+  const a = act; act = null; guides = [];
+  if (a.type === 'draw') {
+    const d = draft; draft = null;
+    if (d.w >= MIN && d.h >= MIN) change(() => {
+      const n = items.filter(i => i.kind === d.kind).length + 1;
+      const it = {id:nextId++, kind:d.kind, x:r6(d.x), y:r6(d.y), w:r6(d.w), h:r6(d.h), label:d.kind === 'room' ? `Room ${n}` : 'Fixture'};
+      items.push(it); selId = it.id; multi = [];
+    });
+    else requestRender();
+  } else if (a.type === 'pan') { save(); setCursor(tool === 'select' ? 'default' : 'crosshair'); }
+  else if (a.type === 'measure') requestRender();
+  else if (a.type === 'drawwall') {
+    const d = draft; draft = null;
+    if (wallLen(d) >= MIN) change(() => { const w = {id:nextId++, kind:'wall', x1:r6(d.x1), y1:r6(d.y1), x2:r6(d.x2), y2:r6(d.y2)}; items.push(w); selId = w.id; multi = []; });
+    else requestRender();
+  }
+  else if (a.type === 'wallpick') { /* tap only selects */ }
+  else if (a.type === 'pick') { if (a.toggleOff) setSel(selIds().filter(id => !a.ids.includes(id))); }
+  else if (a.type === 'marquee' && !a.moved) {
+    marquee = null;
+    if (a.roomTap) setSel(a.add ? (isSel(a.roomTap) ? selIds().filter(id => id !== a.roomTap) : [...selIds(), a.roomTap]) : [a.roomTap]);
+    else if (!a.add) setSel([]);
+    else requestRender();
+  }
+  else if (a.type === 'marquee') {
+    const m = marquee; marquee = null;
+    const x0 = Math.min(m.x0, m.x1), x1 = Math.max(m.x0, m.x1), y0 = Math.min(m.y0, m.y1), y1 = Math.max(m.y0, m.y1);
+    const inBox = r => r.x >= x0 - 1e-6 && r.y >= y0 - 1e-6 && r.x + r.w <= x1 + 1e-6 && r.y + r.h <= y1 + 1e-6;
+    const found = items.filter(i => (isRect(i) || isWall(i)) && inBox(boxOf(i))).flatMap(groupIds);
+    setSel(a.add ? [...selIds(), ...found] : found);
+  }
+  else { end(); refresh(); }
+}
+canvas.addEventListener('pointerup', onUp);
+canvas.addEventListener('pointercancel', onUp);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function cancelAction(){
+  if (pending !== null) { items = JSON.parse(pending); pending = null; selId = byId(selId) ? selId : null; multi = multi.filter(id => byId(id)); }
+  act = null; draft = null; marquee = null; if (selId && !byId(selId)) selId = null; guides = []; requestRender();
+}
+
+function hover(e, px, py, wx, wy){
+  if (e.pointerType !== 'mouse') return;
+  let c = 'crosshair', g = null;
+  if (spaceDown) c = 'grab';
+  else if (tool === 'select') { const h = hitHandle(px, py, 9), we = hitWallEnd(px, py, 11); const ht = hitTest(wx, wy, 7); c = we ? 'crosshair' : h ? CURS[h] : ht && !ht.locked ? 'move' : 'default'; }
+  else if (tool === 'door' || tool === 'window' || tool === 'opening') {
+    if (hitOpening(wx, wy, 7)) c = 'move';
+    else { const edge = nearestEdge(wx, wy, 18);
+      if (edge) { g = {id:-1, kind:tool, w:3, hinge:0, swing:0}; if (tool === 'door' && lastDoorStyle !== 'swing') g.style = lastDoorStyle; placeOpening(g, edge, edge.along); c = 'copy'; } else c = 'not-allowed'; }
+  }
+  const changed = JSON.stringify(g) !== JSON.stringify(ghost);
+  ghost = g; setCursor(c); if (changed) requestRender();
+}
+
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  const [px, py] = pos(e);
+  const dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+  zoomAt(px, py, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));
+}, {passive:false});
+function zoomAt(px, py, f){
+  const [wx, wy] = toW(px, py);
+  cam.s = clamp(cam.s * f, 2, 300); cam.ox = px - wx*cam.s; cam.oy = py - wy*cam.s;
+  requestRender(); save();
+}
+canvas.addEventListener('dblclick', e => {
+  const [px, py] = pos(e), [wx, wy] = toW(px, py), hit = hitTest(wx, wy, 7);
+  if (isRect(hit)) { setTool('select'); setSel([hit.id]); const inp = $('f-label'); if (inp) { inp.focus(); inp.select(); } }
+});
+canvas.addEventListener('pointerleave', () => { if (ghost) { ghost = null; requestRender(); } $('pos').textContent = ''; });
+
+/* ---------- keyboard ---------- */
+window.addEventListener('keydown', e => {
+  const tag = e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') { if (e.key === 'Escape') e.target.blur(); return; }
+  if ($('modal').classList.contains('show')) { if (e.key === 'Escape') closeModal(); return; }
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  if (mod && k === 'd') { e.preventDefault(); duplicate(); return; }
+  if (mod && k === 's') { e.preventDefault(); saveProject(); return; }
+  if (mod && k === 'o') { e.preventDefault(); $('paste').click(); return; }
+  if (mod && k === 'g') { e.preventDefault(); e.shiftKey ? ungroupSel() : groupSel(); return; }
+  if (mod && k === 'a') { e.preventDefault(); setTool('select'); setSel(items.filter(isRect).map(i => i.id)); return; }
+  if (mod) return;
+  if (e.key === 'Alt') { e.preventDefault(); return; }
+  if (e.key === ' ') { e.preventDefault(); spaceDown = true; if (!act) setCursor('grab'); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSel(); return; }
+  if (e.key === 'Escape') { if (act) cancelAction(); else { measure = null; setSel([]); } return; }
+  if (e.key.startsWith('Arrow')) { const rs = selShapes(); if (rs.length && !rs.some(r => r.locked)) { e.preventDefault();
+      const st = (e.altKey || fineMode ? 1/12 : e.shiftKey ? 1 : snapStep || 1/12), dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+      change(() => { for (const g of withContents(rs)) { if (isWall(g)) { g.x1 = r6(g.x1 + dx); g.x2 = r6(g.x2 + dx); g.y1 = r6(g.y1 + dy); g.y2 = r6(g.y2 + dy); } else { g.x = r6(g.x + dx); g.y = r6(g.y + dy); } } }); } return; }
+  const map = {v:'select', r:'room', f:'fixture', d:'door', w:'window', i:'wall', p:'opening', m:'measure'};
+  if (map[k]) setTool(map[k]);
+  else if (k === 'o') rotateSel();
+  else if (k === 'l') toggleLock();
+  else if (k === 'a') openAdd();
+  else if (e.key === '?') openHelp();
+  else if (k === 'h') flipSel('hinge');
+  else if (k === 's') flipSel('swing');
+});
+window.addEventListener('keyup', e => { if (e.key === ' ') { spaceDown = false; setCursor(tool === 'select' ? 'default' : 'crosshair'); } });
+window.addEventListener('blur', () => { spaceDown = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
+
+/* ---------- actions ---------- */
+const HINTS = {
+  select:'Drag items to move · drag empty space to box-select · Shift adds to the selection · right-drag or Space to pan',
+  room:'Drag to draw a room. Edges snap to nearby rooms.',
+  fixture:'Drag to draw a counter, toilet, etc. Or use Add for common sizes.',
+  door:'Click a wall to add a door, then drag it along the wall. H flips hinge, S flips swing.',
+  window:'Click a wall to add a window, then drag it along the wall.',
+  wall:'Drag to draw a wall section. It stays straight and snaps to room edges.',
+  opening:'Click a wall to cut an opening with no door, then drag to slide it. Set its width on the right.',
+  measure:'Drag to measure. Hold Shift to keep it straight.'
+};
+function setTool(t){
+  tool = t; ghost = null; if (t !== 'measure') measure = null;
+  for (const b of document.querySelectorAll('#tools button')) b.classList.toggle('active', b.dataset.tool === t);
+  $('hint').textContent = HINTS[t]; setCursor(t === 'select' ? 'default' : 'crosshair'); requestRender();
+}
+function deleteSel(){
+  const all = selIds().map(byId).filter(Boolean); if (!all.length) return;
+  const ids = all.filter(i => !i.locked).map(i => i.id);
+  if (!ids.length) { toast('Unlock it first (L)'); return; }
+  if (ids.length < all.length) toast('Locked rooms were kept');
+  change(() => { items = items.filter(i => !ids.includes(i.id) && !(isOpening(i) && ids.includes(i.host))); selId = null; multi = []; });
+}
+function duplicate(){
+  const list = selIds().map(byId).filter(Boolean); if (!list.length) return;
+  const made = [], gmap = {};
+  change(() => {
+    for (const it of list) {
+      const c = {...it, id:nextId++}; delete c.locked;
+      if (isRect(it)) {
+        c.x = r6(it.x + 1); c.y = r6(it.y + 1);
+        if (it.group) c.group = gmap[it.group] || (gmap[it.group] = nextId++);
+        items.push(c);
+        if (it.kind === 'room') for (const o of items.filter(i => isOpening(i) && i.host === it.id)) items.push({...o, id:nextId++, host:c.id});
+      } else if (isWall(it)) {
+        const dx = wallH(it) ? 0 : 1, dy = wallH(it) ? 1 : 0;
+        c.x1 = r6(it.x1 + dx); c.x2 = r6(it.x2 + dx); c.y1 = r6(it.y1 + dy); c.y2 = r6(it.y2 + dy); items.push(c);
+        for (const o of items.filter(i => isOpening(i) && i.host === it.id)) items.push({...o, id:nextId++, host:c.id});
+      } else { c.off = it.off + it.w + 0.5; items.push(c); }
+      made.push(c.id);
+    }
+  });
+  setSel(made);
+}
+const SIDE_MAP = {rot:{t:'r', r:'b', b:'l', l:'t'}, fh:{l:'r', r:'l', t:'t', b:'b'}, fv:{t:'b', b:'t', l:'l', r:'r'}};
+function transformSel(kind){
+  const rects = selShapes(); if (!rects.length) return;
+  if (rects.some(r => r.locked)) { toast('Unlock it first (L)'); return; }
+  const list = withContents(rects), b = bounds(list), gx = b.x + b.w/2, gy = b.y + b.h/2;
+  const tp = (x, y) => kind === 'rot' ? [gx - (y - gy), gy + (x - gx)] : kind === 'fh' ? [2*gx - x, y] : [x, 2*gy - y];
+  change(() => {
+    for (const it of list) {
+      if (isWall(it)) {
+        const horiz = wallH(it), len = wallLen(it);
+        [it.x1, it.y1] = tp(it.x1, it.y1).map(r6); [it.x2, it.y2] = tp(it.x2, it.y2).map(r6);
+        const reverse = kind === 'rot' ? !horiz : kind === 'fh' ? horiz : !horiz;
+        const swingFlip = kind === 'rot' ? horiz : kind === 'fh' ? !horiz : horiz;
+        for (const o of items) { if (!isOpening(o) || o.host !== it.id) continue;
+          if (reverse) { o.off = len - o.off; o.hinge = o.hinge ? 0 : 1; }
+          if (swingFlip) o.swing = o.swing ? 0 : 1; }
+        continue;
+      }
+      const ow = it.w, oh = it.h, cx = it.x + ow/2, cy = it.y + oh/2; let nx = cx, ny = cy;
+      if (kind === 'rot') { nx = gx - (cy - gy); ny = gy + (cx - gx); it.w = oh; it.h = ow; if (it.shape === 'L') it.corner = ((it.corner || 0) + 1) % 4; }
+      if (kind === 'fh') { nx = 2*gx - cx; if (it.shape === 'L') it.corner = [1, 0, 3, 2][it.corner || 0]; }
+      if (kind === 'fv') { ny = 2*gy - cy; if (it.shape === 'L') it.corner = [3, 2, 1, 0][it.corner || 0]; }
+      it.x = r6(nx - it.w/2); it.y = r6(ny - it.h/2);
+      if (it.kind === 'room') for (const o of items) {
+        if (!isOpening(o) || o.host !== it.id) continue;
+        const ns = SIDE_MAP[kind][o.side];
+        const horiz = o.side === 't' || o.side === 'b';
+        // walls whose direction reverses get their offset mirrored and the hinge swapped
+        const reverse = kind === 'rot' ? !horiz : kind === 'fh' ? horiz : !horiz;
+        if (reverse) { o.off = (horiz ? ow : oh) - o.off; o.hinge = o.hinge ? 0 : 1; }
+        o.side = ns;
+      }
+    }
+  });
+}
+const rotateSel = () => transformSel('rot');
+function groupSel(){
+  const fx = selRects().filter(i => i.kind === 'fixture');
+  if (fx.length < 2) { toast('Select two or more pieces of furniture first'); return; }
+  const g = nextId++;
+  change(() => { for (const f of fx) f.group = g; });
+  setSel(fx.map(f => f.id)); toast('Grouped. Double-click a piece to edit it on its own.');
+}
+function ungroupSel(){
+  const ids = selIds(); if (!ids.some(id => (byId(id) || {}).group)) return;
+  change(() => { for (const id of ids) { const it = byId(id); if (it) delete it.group; } }); toast('Ungrouped');
+}
+function toggleLock(){ const it = byId(selId); if (!isRect(it)) return; change(() => { if (it.locked) delete it.locked; else it.locked = true; }); toast(it.locked ? 'Locked. It can no longer be moved or resized.' : 'Unlocked'); }
+function lockAllRooms(on){ change(() => { for (const r of items) if (r.kind === 'room') { if (on) r.locked = true; else delete r.locked; } }); toast(on ? 'All rooms locked' : 'All rooms unlocked'); }
+function flipSel(k){ const o = byId(selId); if (!o || o.kind !== 'door') return; change(() => { o[k] = o[k] ? 0 : 1; }); }
+function bounds(list){
+  if (!list.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const it of list) { const r = boxOf(it); x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
+  return {x:x0, y:y0, w:x1 - x0, h:y1 - y0};
+}
+function fitView(){
+  const b = bounds(items.filter(isRect));
+  if (!b) { cam = {ox:W/2, oy:H/2, s:22}; requestRender(); return; }
+  const pad = 70, s = clamp(Math.min((W - pad*2) / Math.max(b.w, 1), (H - pad*2) / Math.max(b.h, 1)), 2, 120);
+  cam = {s, ox:W/2 - (b.x + b.w/2)*s, oy:H/2 - (b.y + b.h/2)*s}; requestRender(); save();
+}
+const PRESET_GROUPS = [
+  ['Bar', [
+    ['Bar counter', 8, 2], ['L bar counter', 8, 6, {shape:'L', arm:2}], ['Back bar', 8, 1.5], ['Well station', 3, 2],
+    ['Bar sink', 1.5, 1.5], ['Bar fridge', 2, 2], ['Kegerator', 2, 2.25], ['Bar stool', 1.5, 1.5, {shape:'circle'}],
+    ['Pub table', 2.5, 2.5, {shape:'circle'}], ['Pool table (7\')', 7.6667, 4.3333]]],
+  ['Living', [
+    ['Sofa', 7, 3], ['Loveseat', 5, 3], ['Sectional', 9, 7, {shape:'L', arm:3}], ['Armchair', 3, 3],
+    ['Coffee table', 4, 2], ['End table', 2, 2], ['TV stand', 5, 1.5], ['TV 65"', 4.75, 0.3333]]],
+  ['Dining', [
+    ['Table, seats 4', 4, 3, {chairs:4}], ['Table, seats 6', 6, 3, {chairs:6}], ['Table, seats 8', 8, 3.5, {chairs:8}], ['Round table 4\'', 4, 4, {shape:'circle', chairs:4}],
+    ['Table only', 6, 3, {chairs:0}], ['Dining chair', 1.5, 1.75]]],
+  ['Kitchen', [
+    ['Counter', 8, 2], ['Island', 6, 3], ['Fridge', 3, 2.5], ['Range', 2.5, 2.1667], ['Sink', 3, 2], ['Dishwasher', 2, 2]]],
+  ['Bedroom', [
+    ['Queen bed', 5, 6.6667], ['King bed', 6.3333, 6.6667], ['Double bed', 4.5, 6.25], ['Twin bed', 3.25, 6.25],
+    ['Bedside table', 2, 1.5], ['Dresser', 5, 1.6667], ['Desk', 5, 2.5], ['Office chair', 2, 2, {shape:'circle'}]]],
+  ['Bath & laundry', [
+    ['Toilet', 1.6667, 2.5], ['Vanity', 3, 1.75], ['Tub', 5, 2.5], ['Shower', 3, 3], ['Washer', 2.25, 2.25], ['Dryer', 2.25, 2.25]]],
+  ['Other', [['Stairs', 3, 11], ['Closet rod', 5, 2]]]
+];
+const PRESETS = PRESET_GROUPS.flatMap(([, list]) => list);
+function addPreset(i){
+  const [label, w, h, extra] = PRESETS[i], [cx, cy] = toW(W/2, H/2);
+  change(() => { const it = {id:nextId++, kind:'fixture', label, w, h, x:gsnap(cx - w/2), y:gsnap(cy - h/2), ...(extra || {})}; if (it.shape === 'L') it.corner = 0; items.push(it); selId = it.id; multi = []; });
+  setTool('select');
+}
+
+/* ---------- side panel ---------- */
+const HELP_HTML = `<div class="help">
+  <p><b>Room</b>: drag a box. Edges snap to other rooms so walls line up.</p>
+  <p><b>Door / Window</b>: click a wall, then drag along it or onto another wall. Choose a door's Type in the panel: swing, French, sliding, pocket, barn or closet bi-fold. New doors use the last type you chose.</p>
+  <p><b>Opening</b>: click a wall to cut a gap with no door, for wing walls and open-concept spaces. Make it as wide as the wall to remove the wall.</p>
+  <p><b>Wall</b>: drag to draw a straight wall section. Drag its end dots to stretch it. Doors, windows and openings can go on it too.</p>
+  <p><b>Select</b>: drag to move, use the handles to resize. Moving a room carries the fixtures inside it. Tap empty space to deselect.</p>
+  <p><b>Select an area</b>: with a mouse, drag on empty space (or on a locked room) to draw a box. Everything fully inside it is selected, walls included. Hold Shift to add to the selection.</p>
+  <p><b>Zoom</b>: scroll or pinch. <b>Pan</b>: right-drag, middle-drag, or hold Space and drag. On touch, drag with one finger.</p>
+  <p><b>Multi-select</b>: hold Shift (or turn on Multi) and tap pieces, or drag a box around them. Then Group (Ctrl+G) to keep them together. Tapping a grouped piece selects the whole group; double-click one to edit it alone.</p>
+  <p><b>Tables</b>: dining tables draw their chairs. Change the number under Chairs around it.</p>
+  <p><b>Lock</b>: select a room and press Lock (or L). A locked room can't be moved or resized. Dragging across it box-selects with a mouse, or pans on touch.</p>
+  <p><b>Fine moves</b>: hold Alt (Option on a Mac) while dragging, or turn on the 1\" button, to move and resize in 1-inch steps. Alt + arrows nudge by an inch.</p>
+  <p><b>Keys</b>: A add furniture, arrows nudge, Ctrl+D duplicate, Ctrl+G group, Ctrl+Shift+G ungroup, Ctrl+A select all, O rotate, L lock, Delete remove, Ctrl+S save.</p>
+  <p>Lengths are line to line, like wall centrelines.</p>
+  <p><b>Saving</b>: work is kept in this browser automatically. Save keeps a .json file, and Open loads it on any device.</p></div>`;
+function openAdd(){
+  openModal(`<h2>Add furniture</h2><p>Drops into the middle of the view. Resize or relabel it afterwards.</p>
+    ${(() => { let i = 0; return PRESET_GROUPS.map(([name, list]) => `<h3>${esc(name)}</h3><div class="presets">${list.map(p => `<button data-p="${i++}">${esc(p[0])}<small>${fmt(p[1])} × ${fmt(p[2])}${p[3] && p[3].shape === 'circle' ? ' round' : p[3] && p[3].shape === 'L' ? ' L-shape' : ''}${p[3] && p[3].chairs ? ` + ${p[3].chairs} chairs` : ''}</small></button>`).join('')}</div>`).join(''); })()}
+    <div class="actions"><button id="m-close">Close</button></div>`);
+  for (const b of $('sheet').querySelectorAll('[data-p]')) b.onclick = () => { closeModal(); addPreset(+b.dataset.p); };
+}
+function openHelp(){
+  const hasRooms = items.some(i => i.kind === 'room');
+  openModal(`<h2>How it works</h2>${HELP_HTML}
+    <div class="actions">${hasRooms ? '<button id="m-lockall">Lock all rooms</button><button id="m-unlockall">Unlock all</button>' : ''}<button id="m-close" class="active">Close</button></div>`);
+  if (hasRooms) { $('m-lockall').onclick = () => { closeModal(); lockAllRooms(true); }; $('m-unlockall').onclick = () => { closeModal(); lockAllRooms(false); }; }
+}
+function renderPanel(){
+  const it = byId(selId);
+  panel.hidden = !it && !multi.length;
+  setTimeout(() => { const d = $('a-done'); if (d) d.onclick = () => setSel([]); });
+  if (multi.length) {
+    const list = multi.map(byId).filter(Boolean), gid = list[0] && list[0].group;
+    const isGroup = !!gid && list.every(i => i.group === gid) && items.filter(i => i.group === gid).length === list.length;
+    const fixCount = list.filter(i => i.kind === 'fixture').length, b = bounds(list.filter(i => isRect(i) || isWall(i))), anyLocked = list.some(i => i.locked);
+    panel.innerHTML = `<div class="phead"><h3>${isGroup ? 'Group' : 'Selection'} · ${list.length} items</h3><button class="done" id="a-done">Done</button></div>
+      <p class="help">Overall <b>${b ? `${fmt(b.w)} × ${fmt(b.h)}` : '—'}</b>. Drag any piece to move them together.</p>
+      <div class="actions">${isGroup ? '<button id="a-ungroup">Ungroup</button>' : fixCount >= 2 ? '<button id="a-group" class="active">Group</button>' : ''}
+      ${anyLocked ? '' : '<button id="a-rot">Rotate 90°</button><button id="a-fh">Flip ↔</button><button id="a-fv">Flip ↕</button>'}<button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>
+      <p class="help">${isGroup ? 'Double-click a piece to edit it on its own.' : anyLocked ? 'Some rooms are locked, so this selection can’t move.' : 'Group keeps furniture together, like a table and its chairs or a bed and bedside tables. Rooms aren’t grouped.'}</p>`;
+    if ($('a-group')) $('a-group').onclick = groupSel;
+    if ($('a-ungroup')) $('a-ungroup').onclick = ungroupSel;
+    if (!anyLocked) { $('a-rot').onclick = rotateSel; $('a-fh').onclick = () => transformSel('fh'); $('a-fv').onclick = () => transformSel('fv'); }
+    $('a-dup').onclick = duplicate; $('a-del').onclick = deleteSel;
+    return;
+  }
+  if (!it) { panel.innerHTML = ''; return; }
+  if (isRect(it)) {
+    const host = it.kind === 'room' ? items.filter(o => isOpening(o) && o.host === it.id) : [];
+    const lk = !!it.locked, dis = lk ? ' disabled' : '';
+    panel.innerHTML = `<div class="phead"><h3>${it.kind === 'room' ? 'Room' : 'Fixture'}${lk ? ' · locked' : ''}</h3><button class="done" id="a-done">Done</button></div>
+      <div class="field"><label for="f-label">Label</label><input id="f-label" value="${esc(it.label || '')}" autocomplete="off"></div>
+      <div class="row"><div class="field"><label for="f-w">Width</label><input id="f-w" value="${esc(fmt(it.w))}" inputmode="decimal"${dis}></div>
+      <div class="field"><label for="f-h">Depth</label><input id="f-h" value="${esc(fmt(it.h))}" inputmode="decimal"${dis}></div></div>
+      ${it.shape === 'L' ? `<div class="field"><label for="f-arm">Arm depth</label><input id="f-arm" value="${esc(fmt(it.arm || 3))}" inputmode="decimal"${dis}></div>` : ''}
+      ${it.kind === 'fixture' && ('chairs' in it || /table/i.test(it.label || '')) ? `<div class="field"><label for="f-ch">Chairs around it</label><input id="f-ch" type="number" min="0" max="20" step="1" value="${it.chairs | 0}"></div>` : ''}
+      <div class="help"><p>${it.kind === 'room' ? `Area <b>${area(it)} sq ft</b> · ${host.filter(o => o.kind === 'door').length} doors · ${host.filter(o => o.kind === 'window').length} windows` : `Area <b>${area(it)} sq ft</b>`}</p></div>
+      <div class="actions"><button id="a-lock"${lk ? ' class="active"' : ''}>${lk ? 'Unlock' : 'Lock'} <kbd>L</kbd></button>${lk ? '' : '<button id="a-rot">Rotate 90°</button>'}${!lk && it.shape === 'L' ? '<button id="a-fh">Flip ↔</button><button id="a-fv">Flip ↕</button>' : ''}<button id="a-dup">Duplicate</button>${lk ? '' : '<button id="a-del" class="danger">Delete</button>'}</div>
+      ${it.group ? '<p class="help">Part of a group. Tap it once to select the whole group.</p>' : ''}<p class="help">${lk ? 'Locked: it won’t move or resize. Dragging across it box-selects (mouse) or pans (touch). Doors, windows and fixtures inside still move.' : 'Type sizes like 11\'6", 11 6 or 11.5.'}</p>`;
+    const lab = $('f-label');
+    lab.onfocus = begin;
+    lab.oninput = () => { it.label = lab.value; requestRender(); };
+    lab.onblur = () => end();
+    lab.onkeydown = e => { if (e.key === 'Enter') lab.blur(); };
+    bindLen('f-w', v => { it.w = v; }, () => it.w);
+    bindLen('f-h', v => { it.h = v; }, () => it.h);
+    if (it.shape === 'L') bindLen('f-arm', v => { it.arm = Math.min(v, it.w, it.h); }, () => it.arm || 3);
+    $('a-lock').onclick = toggleLock; $('a-dup').onclick = duplicate;
+    if (!lk) { $('a-rot').onclick = rotateSel; $('a-del').onclick = deleteSel; }
+    if ($('a-fh')) { $('a-fh').onclick = () => transformSel('fh'); $('a-fv').onclick = () => transformSel('fv'); }
+    if ($('f-ch')) $('f-ch').onchange = e => { const n = clamp(parseInt(e.target.value, 10) || 0, 0, 20); change(() => { it.chairs = n; }); };
+  } else if (isWall(it)) {
+    const hosted = items.filter(o => isOpening(o) && o.host === it.id).length;
+    panel.innerHTML = `<div class="phead"><h3>Wall section</h3><button class="done" id="a-done">Done</button></div>
+      <div class="field"><label for="f-wl">Length</label><input id="f-wl" value="${esc(fmt(wallLen(it)))}" inputmode="decimal"></div>
+      <p class="help">${wallH(it) ? 'Horizontal' : 'Vertical'}${hosted ? ` · ${hosted} opening${hosted > 1 ? 's' : ''}` : ''}. Drag it to move, or drag an end dot to stretch it.</p>
+      <div class="actions"><button id="a-rot">Rotate 90°</button><button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>`;
+    bindLen('f-wl', v => { v = Math.max(v, MIN); if (wallH(it)) it.x2 = r6(it.x1 + (it.x2 >= it.x1 ? v : -v)); else it.y2 = r6(it.y1 + (it.y2 >= it.y1 ? v : -v)); }, () => wallLen(it));
+    $('a-rot').onclick = () => change(() => { const cx = (it.x1 + it.x2)/2, cy = (it.y1 + it.y2)/2, L = wallLen(it)/2;
+      if (wallH(it)) { it.x1 = it.x2 = r6(cx); it.y1 = r6(cy - L); it.y2 = r6(cy + L); } else { it.y1 = it.y2 = r6(cy); it.x1 = r6(cx - L); it.x2 = r6(cx + L); } });
+    $('a-dup').onclick = duplicate; $('a-del').onclick = deleteSel;
+  } else {
+    const r = byId(it.host), sideName = {t:'top', b:'bottom', l:'left', r:'right'}[it.side];
+    const kindName = {door:'Door', window:'Window', opening:'Opening'}[it.kind];
+    panel.innerHTML = `<div class="phead"><h3>${kindName}</h3><button class="done" id="a-done">Done</button></div>
+      ${it.kind === 'door' ? `<div class="field"><label for="f-style">Type</label><select id="f-style">${DOOR_STYLES.map(([v, n]) => `<option value="${v}"${(it.style || 'swing') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>` : ''}
+      <div class="field"><label for="f-ow">Width</label><input id="f-ow" value="${esc(fmt(it.w))}" inputmode="decimal"></div>
+      <p class="help">${isWall(r) ? 'On a wall section' : `On the ${sideName} wall of <b>${esc(r ? r.label : '')}</b>`}. Drag it to move it along the wall or to another wall.</p>
+      <div class="actions">${it.kind === 'door' ? doorButtons(it) : ''}
+      <button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>
+      <p class="help">${it.kind === 'opening' ? OPEN_TIP : DOOR_TIP}</p>`;
+    bindLen('f-ow', v => { it.w = v; }, () => it.w);
+    if (it.kind === 'door') {
+      if ($('a-hinge')) $('a-hinge').onclick = () => flipSel('hinge');
+      $('a-swing').onclick = () => flipSel('swing');
+      $('f-style').onchange = e => { const v = e.target.value; lastDoorStyle = v;
+        change(() => { if (v === 'swing') delete it.style; else it.style = v; if (v === 'sliding' && it.w < 5) it.w = 6; if (v === 'bifold2' && it.w < 4) it.w = 5; }); };
+    }
+    $('a-dup').onclick = duplicate; $('a-del').onclick = deleteSel;
+  }
+}
+const OPEN_TIP = `Typical cased openings run 3' to 6'. Widen it to the full wall length to remove that wall completely.`;
+const DOOR_TIP = `Common sizes: interior 2'6"–2'10", exterior 3', patio slider 6'–8', closet bi-fold 2'–3', double bi-fold or bypass closet 4'–6'.`;
+function doorButtons(it){
+  const st = it.style || 'swing', swingy = st === 'swing' || st === 'double', showH = !['double', 'sliding', 'bifold2'].includes(st);
+  return `${showH ? `<button id="a-hinge">${st === 'swing' ? 'Flip hinge' : 'Flip side'} <kbd>H</kbd></button>` : ''}<button id="a-swing">${swingy ? 'Flip swing' : 'Flip face'} <kbd>S</kbd></button>`;
+}
+function bindLen(id, set, get){
+  const inp = $(id);
+  inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+  inp.onchange = () => {
+    const v = parseLen(inp.value);
+    if (!isFinite(v) || v < MIN / 2) { inp.value = fmt(get()); toast("Couldn't read that size"); return; }
+    change(() => set(r6(v)));
+  };
+}
+
+/* ---------- toolbar ---------- */
+for (const b of document.querySelectorAll('#tools button')) b.onclick = () => setTool(b.dataset.tool);
+$('multi').onclick = () => { multiMode = !multiMode; $('multi').classList.toggle('active', multiMode); if (tool !== 'select') setTool('select'); $('hint').textContent = multiMode ? 'Multi-select: tap pieces to add or remove, drag empty space to box-select' : HINTS.select; toast(multiMode ? 'Multi-select on' : 'Multi-select off'); };
+$('fine').onclick = () => { fineMode = !fineMode; $('fine').classList.toggle('active', fineMode); toast(fineMode ? 'Inch steps on' : 'Inch steps off'); };
+$('add').onclick = openAdd; $('fab').onclick = openAdd; $('help').onclick = openHelp;
+$('undo').onclick = undo; $('redo').onclick = redo; $('fit').onclick = fitView;
+$('snap').onchange = e => { snapStep = parseFloat(e.target.value); save(); };
+$('dims').onclick = () => { showDims = !showDims; $('dims').textContent = `Dims ${showDims ? 'on' : 'off'}`; save(); requestRender(); };
+$('clear').onclick = () => { if (!items.length) return; change(() => { items = []; selId = null; multi = []; }); toast('Cleared. Undo brings it back.'); };
+$('img').onclick = () => {
+  const keep = {cam:{...cam}, selId, measure};
+  const keepMulti = multi; selId = null; multi = []; measure = null; fitView(); render();
+  const url = canvas.toDataURL('image/png');
+  cam = keep.cam; selId = keep.selId; multi = keepMulti; measure = keep.measure; render();
+  openModal(`<h2>Plan image</h2><p>${dl || standalone ? 'Save it as a PNG, or right-click the image.' : 'Right-click and choose Save image, or long-press on a phone.'}</p><img src="${url}" alt="Floor plan"><div class="actions">${dl || standalone ? '<button id="m-png" class="active">Save PNG</button>' : ''}<button id="m-close">Close</button></div>`);
+  if (dl || standalone) $('m-png').onclick = () => { const bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); tryDownload(`floor-plan-${stamp()}.png`, u8.buffer); };
+};
+let dl = null;
+const standalone = !window.claude; // running on its own (e.g. GitHub Pages) rather than inside Claude
+try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { dl = d; }).catch(() => {}); } catch(e) {}
+const planText = () => JSON.stringify({app:'floor-sketch', version:1, items, nextId}, null, 1);
+const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`; };
+function browserDownload(filename, data){
+  try {
+    const blob = data instanceof Blob ? data : new Blob([data], {type:filename.endsWith('.png') ? 'image/png' : 'application/json'});
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000); toast(`Saved ${filename}`); return true;
+  } catch(e) { return false; }
+}
+async function tryDownload(filename, data){
+  if (!dl) return standalone ? browserDownload(filename, data) : false;
+  try { await dl.save({filename, data}); toast(`Saved ${filename}`); return true; }
+  catch(e) {
+    const c = e && e.code;
+    if (c === 'declined') return true;
+    if (c === 'rate_limited') { toast('A save is already waiting. Try again in a moment.'); return true; }
+    if (c === 'host_unavailable') toast("This app can't save files. Open the page in a browser to save.");
+    return false;
+  }
+}
+async function saveProject(){
+  const txt = planText();
+  if (await tryDownload(`floor-plan-${stamp()}.json`, txt)) return;
+  openModal(`<h2>Save project</h2><p>File saving isn't available here, so copy this text and keep it in a .json or .txt file. Open restores it.</p><textarea id="m-text" readonly>${esc(txt)}</textarea><div class="actions"><button id="m-copy">Copy</button><button id="m-close">Close</button></div>`);
+  $('m-text').select();
+  $('m-copy').onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('Copied'); } catch(e) { $('m-text').select(); toast('Press Ctrl+C to copy'); } };
+}
+$('save').onclick = saveProject;
+$('paste').onclick = () => {
+  openModal(`<h2>Open project</h2><p>Open a saved .json file, or paste plan text. This replaces the current plan, and Undo brings the old one back.</p>
+    <textarea id="m-text" placeholder='{"app":"floor-sketch", ...}'></textarea>
+    <div class="actions"><button id="m-file" class="active">Choose .json file…</button><button id="m-close">Cancel</button><button id="m-load">Load pasted text</button></div>`);
+  $('m-load').onclick = () => { if (loadPlanText($('m-text').value)) closeModal(); };
+  $('m-file').onclick = () => $('file').click();
+};
+$('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const rd = new FileReader(); rd.onload = () => { if (loadPlanText(String(rd.result))) closeModal(); }; rd.readAsText(f); e.target.value = '';
+};
+function loadPlanText(t){
+  try {
+    const d = JSON.parse(t), list = Array.isArray(d) ? d : d.items;
+    if (!Array.isArray(list)) throw 0;
+    const clean = list.filter(i => i && typeof i.id === 'number' && ['room','fixture','door','window'].includes(i.kind));
+    change(() => { items = clean; nextId = Math.max(d.nextId || 0, clean.reduce((m, i) => Math.max(m, i.id), 0) + 1); selId = null; multi = []; });
+    fitView(); toast('Plan loaded'); return true;
+  } catch(e) { toast("That doesn't look like a saved plan"); return false; }
+}
+function openModal(html){ $('sheet').innerHTML = html; $('modal').classList.add('show'); const c = $('m-close'); if (c) c.onclick = closeModal; }
+function closeModal(){ $('modal').classList.remove('show'); }
+$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+
+/* ---------- drawing ---------- */
+let raf = 0;
+function requestRender(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+function line(x1, y1, x2, y2){ ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+function rr(x, y, w, h, r){ ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function pill(text, x, y, rot = 0){
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.font = '600 12px system-ui,-apple-system,sans-serif';
+  const pw = ctx.measureText(text).width + 12, ph = 19;
+  rr(-pw/2, -ph/2, pw, ph, 5); ctx.fillStyle = C.accent; ctx.fill();
+  ctx.fillStyle = C.panel; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, 0.5);
+  ctx.restore();
+}
+function rectS(it){ const [x, y] = toS(it.x, it.y); return [x, y, it.w*cam.s, it.h*cam.s]; }
+
+function drawGrid(){
+  const steps = [1, 5, 10, 50, 100, 500];
+  let i = 0; while (i < steps.length - 1 && steps[i]*cam.s < 9) i++;
+  const minor = steps[i], major = steps[Math.min(i + 1, steps.length - 1)];
+  const [x0, y0] = toW(0, 0), [x1, y1] = toW(W, H);
+  ctx.lineWidth = 1;
+  for (const pass of [0, 1]) {
+    ctx.strokeStyle = pass ? C['c-gridm'] : C['c-grid'];
+    ctx.beginPath();
+    for (let x = Math.ceil(x0/minor)*minor; x <= x1; x += minor) {
+      const isMaj = Math.abs(x/major - Math.round(x/major)) < 1e-6; if (isMaj !== !!pass) continue;
+      const sx = Math.round(x*cam.s + cam.ox) + 0.5; ctx.moveTo(sx, 0); ctx.lineTo(sx, H); }
+    for (let y = Math.ceil(y0/minor)*minor; y <= y1; y += minor) {
+      const isMaj = Math.abs(y/major - Math.round(y/major)) < 1e-6; if (isMaj !== !!pass) continue;
+      const sy = Math.round(y*cam.s + cam.oy) + 0.5; ctx.moveTo(0, sy); ctx.lineTo(W, sy); }
+    ctx.stroke();
+  }
+  return minor;
+}
+
+function strokeWall(horiz, c, a0, a1, cuts){ // a wall line in world units, leaving gaps where openings sit on it
+  const gaps = cuts.filter(g => g.horiz === horiz && Math.abs(g.c - c) < 1e-6 && g.a1 > a0 && g.a0 < a1).sort((p, q) => p.a0 - q.a0);
+  const piece = (s0, s1) => { if (s1 - s0 <= 1e-6) return; const [ax, ay] = toS(...(horiz ? [s0, c] : [c, s0])), [bx, by] = toS(...(horiz ? [s1, c] : [c, s1])); line(ax, ay, bx, by); };
+  ctx.lineCap = 'square'; let s0 = a0;
+  for (const g of gaps) { if (g.a0 > s0) { ctx.lineCap = s0 === a0 ? 'square' : 'butt'; piece(s0, g.a0); } s0 = Math.max(s0, g.a1); }
+  ctx.lineCap = s0 === a0 ? 'square' : 'butt'; piece(s0, a1); ctx.lineCap = 'butt';
+}
+function drawOpening(o, sel, isGhost){
+  const g = opGeom(o); if (!g) return;
+  const [ax, ay] = toS(...ptOf(g, g.a0)), [bx, by] = toS(...ptOf(g, g.a1));
+  const [px, py] = g.horiz ? [0, 1] : [1, 0];
+  ctx.save(); if (isGhost) ctx.globalAlpha = 0.45;
+  ctx.lineCap = 'butt';
+  if (isGhost) { ctx.strokeStyle = C['c-room']; ctx.lineWidth = 6; line(ax, ay, bx, by); }
+  ctx.strokeStyle = C['c-wall']; ctx.lineWidth = 2;
+  line(ax - px*5, ay - py*5, ax + px*5, ay + py*5); line(bx - px*5, by - py*5, bx + px*5, by + py*5);
+  if (o.kind === 'opening') {
+    if (sel) { ctx.strokeStyle = C.accent; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); line(ax, ay, bx, by); ctx.setLineDash([]); }
+  } else if (o.kind === 'window') {
+    ctx.strokeStyle = sel ? C.accent : C['c-win']; ctx.lineWidth = 1.5;
+    line(ax + px*3, ay + py*3, bx + px*3, by + py*3); line(ax - px*3, ay - py*3, bx - px*3, by - py*3);
+    ctx.lineWidth = 1; line(ax, ay, bx, by);
+  } else {
+    drawDoor(o, g, sel);
+  }
+  if (sel) { const out = -g.n * 18; pill(fmt(g.w), (ax + bx)/2 + px*out, (ay + by)/2 + py*out); }
+  ctx.restore();
+}
+
+function chairSpots(f){
+  const n = f.chairs | 0, out = []; if (!n) return out;
+  const off = 0.25; // chair centre sits 3" past the table edge (6" tucked under)
+  if (f.shape === 'circle') {
+    const cx = f.x + f.w/2, cy = f.y + f.h/2;
+    for (let i = 0; i < n; i++) { const a = -Math.PI/2 + 2*Math.PI*i/n; out.push([cx + (f.w/2 + off)*Math.cos(a), cy + (f.h/2 + off)*Math.sin(a), a]); }
+    return out;
+  }
+  const horiz = f.w >= f.h, S = horiz ? f.h : f.w;
+  let ends = n === 1 || n === 2 || n === 4 ? 0 : n >= 6 && S >= 2.5 ? 2 : n % 2;
+  const sides = n - ends, A = Math.ceil(sides/2), B = Math.floor(sides/2), L = horiz ? f.w : f.h;
+  const along = (i, cnt) => L*(i + 0.5)/cnt;
+  for (let i = 0; i < A; i++) out.push(horiz ? [f.x + along(i, A), f.y - off, -Math.PI/2] : [f.x - off, f.y + along(i, A), Math.PI]);
+  for (let i = 0; i < B; i++) out.push(horiz ? [f.x + along(i, B), f.y + f.h + off, Math.PI/2] : [f.x + f.w + off, f.y + along(i, B), 0]);
+  if (ends >= 1) out.push(horiz ? [f.x - off, f.y + f.h/2, Math.PI] : [f.x + f.w/2, f.y - off, -Math.PI/2]);
+  if (ends >= 2) out.push(horiz ? [f.x + f.w + off, f.y + f.h/2, 0] : [f.x + f.w/2, f.y + f.h + off, Math.PI/2]);
+  return out;
+}
+function drawChairs(f){
+  const s = cam.s, d = 1.5*s;
+  for (const [wx, wy, a] of chairSpots(f)) {
+    const [x, y] = toS(wx, wy);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    rr(-d/2, -d/2, d, d, Math.min(4, d/6)); ctx.fillStyle = C['c-fix']; ctx.fill(); ctx.strokeStyle = C['c-fixline']; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = C['c-fixline']; ctx.fillRect(d/2 - Math.max(2, 0.2*s), -d/2 + 1, Math.max(2, 0.2*s), d - 2);
+    ctx.restore();
+  }
+}
+function drawLock(it){
+  const [x, y, w, h] = rectS(it); if (w < 34 || h < 34) return;
+  const cx = x + w - 13, cy = y + 14;
+  ctx.save(); ctx.strokeStyle = C.muted; ctx.fillStyle = C.muted; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy - 2, 3.2, Math.PI, 0); ctx.stroke();
+  ctx.fillRect(cx - 4.5, cy - 2, 9, 7); ctx.restore();
+}
+const DOOR_STYLES = [
+  ['swing', 'Swing'], ['double', 'Double swing (French)'], ['sliding', 'Sliding / bypass (patio or closet)'],
+  ['pocket', 'Pocket'], ['barn', 'Barn'], ['bifold', 'Bi-fold (closet)'], ['bifold2', 'Double bi-fold (closet)']];
+function swingLeaf(g, hingeA, otherA, dir, len){
+  const [hx, hy] = toS(...ptOf(g, hingeA)), [lx, ly] = toS(...ptOf(g, hingeA, dir*len)), [ox, oy] = toS(...ptOf(g, otherA));
+  ctx.lineWidth = 2; line(hx, hy, lx, ly);
+  const a1 = Math.atan2(ly - hy, lx - hx), a2 = Math.atan2(oy - hy, ox - hx);
+  let d = a2 - a1; while (d > Math.PI) d -= 2*Math.PI; while (d < -Math.PI) d += 2*Math.PI;
+  ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(hx, hy, len*cam.s, a1, a2, d < 0); ctx.stroke(); ctx.setLineDash([]);
+}
+function doorPanel(g, a0, a1, perpPx){ // a door panel drawn parallel to the wall, offset perpPx screen pixels
+  const [x0, y0] = toS(...ptOf(g, a0)), [x1, y1] = toS(...ptOf(g, a1));
+  const [px, py] = g.horiz ? [0, perpPx] : [perpPx, 0];
+  ctx.lineWidth = 3; ctx.lineCap = 'butt'; line(x0 + px, y0 + py, x1 + px, y1 + py);
+}
+function drawDoor(o, g, sel){
+  const style = o.style || 'swing';
+  const hA = o.hinge ? g.a1 : g.a0, oA = o.hinge ? g.a0 : g.a1, dir = g.n * (o.swing ? -1 : 1), mid = (g.a0 + g.a1)/2;
+  const sgn = o.hinge ? -1 : 1; // from the hinge side across the opening
+  ctx.strokeStyle = sel ? C.accent : C['c-door'];
+  if (style === 'swing') swingLeaf(g, hA, oA, dir, g.w);
+  else if (style === 'double') { swingLeaf(g, g.a0, mid, dir, g.w/2); swingLeaf(g, g.a1, mid, dir, g.w/2); }
+  else if (style === 'sliding') {
+    const lap = Math.min(0.25, g.w*0.08);
+    doorPanel(g, g.a0, mid + lap, -dir*2.5); doorPanel(g, mid - lap, g.a1, dir*2.5);
+  }
+  else if (style === 'pocket') {
+    doorPanel(g, g.a0, g.a1, 0);
+    const [x0, y0] = toS(...ptOf(g, hA)), [x1, y1] = toS(...ptOf(g, hA - sgn*g.w)), [px, py] = g.horiz ? [0, 3] : [3, 0];
+    ctx.lineWidth = 1; ctx.setLineDash([4, 3]); line(x0 + px, y0 + py, x1 + px, y1 + py); line(x0 - px, y0 - py, x1 - px, y1 - py); ctx.setLineDash([]);
+  }
+  else if (style === 'barn') {
+    doorPanel(g, g.a0 - 0.15, g.a1 + 0.15, dir*6);
+    const [x0, y0] = toS(...ptOf(g, hA)), [x1, y1] = toS(...ptOf(g, hA - sgn*g.w)), [px, py] = g.horiz ? [0, dir*10] : [dir*10, 0];
+    ctx.lineWidth = 1; ctx.setLineDash([2, 3]); line(x0 + px, y0 + py, x1 + px, y1 + py); ctx.setLineDash([]);
+  }
+  else if (style === 'bifold' || style === 'bifold2') {
+    const fold = (from, to) => { // two hinged leaves folding out from `from`, covering up to `to`
+      const half = (to - from)/2, depth = Math.abs(half)*0.55;
+      const p0 = toS(...ptOf(g, from)), p1 = toS(...ptOf(g, from + half/2, dir*depth)), p2 = toS(...ptOf(g, from + half));
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.lineTo(...p2); ctx.stroke();
+      const p3 = toS(...ptOf(g, from + half*1.5, dir*depth)), p4 = toS(...ptOf(g, to));
+      ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(...p2); ctx.lineTo(...p3); ctx.lineTo(...p4); ctx.stroke(); ctx.setLineDash([]);
+    };
+    if (style === 'bifold') fold(hA, oA); else { fold(g.a0, mid); fold(g.a1, mid); }
+  }
+}
+function dimsInside(it, color){
+  const [x, y, w, h] = rectS(it);
+  ctx.font = '11px system-ui,-apple-system,sans-serif'; ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  const tw = fmt(it.w), th = fmt(it.h);
+  if (w > ctx.measureText(tw).width + 16 && h > 30) ctx.fillText(tw, x + w/2, y + 11);
+  if (h > ctx.measureText(th).width + 16 && w > 30) { ctx.save(); ctx.translate(x + 11, y + h/2); ctx.rotate(-Math.PI/2); ctx.fillText(th, 0, 0); ctx.restore(); }
+}
+function dimsOutside(it){
+  const [x, y, w, h] = rectS(it);
+  pill(fmt(it.w), x + w/2, y - 15); pill(fmt(it.h), x - 15, y + h/2, -Math.PI/2);
+}
+function labelIn(it, bold, box){
+  const [x, y, w, h] = rectS(box || it); if (!it.label) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let size = bold ? 13 : 11.5;
+  ctx.font = `${bold ? 600 : 500} ${size}px system-ui,-apple-system,sans-serif`;
+  let tw = ctx.measureText(it.label).width;
+  if (tw > w - 6) { size = Math.max(8, size * (w - 6) / tw); ctx.font = `${bold ? 600 : 500} ${size}px system-ui,-apple-system,sans-serif`; tw = ctx.measureText(it.label).width; }
+  if (h < size + 4 || tw > w) return;
+  const showArea = bold && h > 46 && w > 54;
+  ctx.fillStyle = bold ? C.ink : C.muted;
+  ctx.fillText(it.label, x + w/2, y + h/2 - (showArea ? 7 : 0));
+  if (showArea) { ctx.font = '11px system-ui,-apple-system,sans-serif'; ctx.fillStyle = C.muted; ctx.fillText(`${area(it)} sq ft`, x + w/2, y + h/2 + 9); }
+}
+
+function render(){
+  if (!W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  drawGrid();
+  const rooms = items.filter(i => i.kind === 'room'), fixtures = items.filter(i => i.kind === 'fixture'), openings = items.filter(isOpening);
+  const sel = byId(selId);
+  for (const r of rooms) { const [x, y, w, h] = rectS(r); ctx.fillStyle = C['c-room']; ctx.fillRect(x, y, w, h); }
+  if (showDims) for (const r of rooms) if (r !== sel) dimsInside(r, C.muted);
+  for (const f of fixtures) if (f.chairs) drawChairs(f);
+  for (const f of fixtures) { shapePath(f); ctx.fillStyle = C['c-fix']; ctx.fill(); ctx.strokeStyle = C['c-fixline']; ctx.lineWidth = 1.25; ctx.stroke(); }
+  const cuts = openings.map(opGeom).filter(Boolean);
+  ctx.strokeStyle = C['c-wall']; ctx.lineWidth = 3;
+  for (const r of rooms) { strokeWall(true, r.y, r.x, r.x + r.w, cuts); strokeWall(true, r.y + r.h, r.x, r.x + r.w, cuts);
+    strokeWall(false, r.x, r.y, r.y + r.h, cuts); strokeWall(false, r.x + r.w, r.y, r.y + r.h, cuts); }
+  for (const w of items) if (isWall(w)) { const b = wallBox(w); strokeWall(wallH(w), wallH(w) ? w.y1 : w.x1, wallH(w) ? b.x : b.y, wallH(w) ? b.x + b.w : b.y + b.h, cuts); }
+  for (const o of openings) drawOpening(o, o.id === selId, false);
+  if (ghost) drawOpening(ghost, false, true);
+  for (const r of rooms) labelIn(r, true);
+  for (const it of items) if (isRect(it) && it.locked) drawLock(it);
+  for (const f of fixtures) labelIn(f, false, labelBox(f));
+  if (draft && draft.w > 0 && draft.h > 0) {
+    const [x, y, w, h] = rectS(draft);
+    ctx.fillStyle = C['accent-soft']; ctx.globalAlpha = 0.6; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+    dimsOutside(draft);
+  }
+  if (draft && draft.kind === 'wall') {
+    const [ax, ay] = toS(draft.x1, draft.y1), [bx, by] = toS(draft.x2, draft.y2);
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 3; ctx.lineCap = 'square'; line(ax, ay, bx, by); ctx.lineCap = 'butt';
+    if (wallLen(draft) > 0) pill(fmt(wallLen(draft)), (ax + bx)/2 + (wallH(draft) ? 0 : 18), (ay + by)/2 - (wallH(draft) ? 16 : 0));
+  }
+  if (isWall(sel)) {
+    const [ax, ay] = toS(sel.x1, sel.y1), [bx, by] = toS(sel.x2, sel.y2);
+    const b = wallBox(sel); ctx.strokeStyle = C.accent; ctx.lineWidth = 3;
+    strokeWall(wallH(sel), wallH(sel) ? sel.y1 : sel.x1, wallH(sel) ? b.x : b.y, wallH(sel) ? b.x + b.w : b.y + b.h, openings.map(opGeom).filter(Boolean));
+    pill(fmt(wallLen(sel)), (ax + bx)/2 + (wallH(sel) ? 0 : 18), (ay + by)/2 - (wallH(sel) ? 16 : 0));
+    ctx.fillStyle = C.panel; ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5;
+    for (const [cx, cy] of [[ax, ay], [bx, by]]) { ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI*2); ctx.fill(); ctx.stroke(); }
+  }
+  if (isRect(sel)) {
+    const [x, y, w, h] = rectS(sel);
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 2;
+    if (sel.shape) { shapePath(sel); ctx.stroke(); ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.strokeRect(x, y, w, h); ctx.setLineDash([]); ctx.lineWidth = 1.5; }
+    else ctx.strokeRect(x, y, w, h);
+    dimsOutside(sel);
+    ctx.fillStyle = C.panel; ctx.lineWidth = 1.5;
+    if (!sel.locked) for (const hd of HANDLES) { const [hx, hy] = toS(...handlePos(sel, hd)); ctx.fillRect(hx - 4.5, hy - 4.5, 9, 9); ctx.strokeRect(hx - 4.5, hy - 4.5, 9, 9); }
+  }
+  if (multi.length) {
+    const list = multi.map(byId).filter(i => isRect(i) || isWall(i));
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 2;
+    for (const it of list) { if (isWall(it)) { const [ax, ay] = toS(it.x1, it.y1), [bx, by] = toS(it.x2, it.y2); ctx.lineWidth = 3; line(ax, ay, bx, by); ctx.lineWidth = 2; } else { shapePath(it); ctx.stroke(); } }
+    const b = bounds(list);
+    if (b) { const [x, y, w, h] = rectS(b); ctx.lineWidth = 1; ctx.setLineDash([5, 4]); ctx.strokeRect(x - 4, y - 4, w + 8, h + 8); ctx.setLineDash([]); dimsOutside({x:b.x, y:b.y - 4/cam.s, w:b.w, h:b.h}); }
+  }
+  if (marquee) {
+    const x0 = Math.min(marquee.x0, marquee.x1), y0 = Math.min(marquee.y0, marquee.y1);
+    const [x, y, w, h] = rectS({x:x0, y:y0, w:Math.abs(marquee.x1 - marquee.x0), h:Math.abs(marquee.y1 - marquee.y0)});
+    ctx.fillStyle = C['accent-soft']; ctx.globalAlpha = 0.45; ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+  }
+  if (guides.length) {
+    ctx.strokeStyle = C.accent; ctx.globalAlpha = 0.5; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    for (const g of guides) { if (g.axis === 'x') { const sx = g.v*cam.s + cam.ox; line(sx, 0, sx, H); } else { const sy = g.v*cam.s + cam.oy; line(0, sy, W, sy); } }
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  if (measure) {
+    const [ax, ay] = toS(measure.x1, measure.y1), [bx, by] = toS(measure.x2, measure.y2);
+    const len = Math.hypot(measure.x2 - measure.x1, measure.y2 - measure.y1);
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); line(ax, ay, bx, by); ctx.setLineDash([]);
+    ctx.fillStyle = C.accent; for (const [cx, cy] of [[ax, ay], [bx, by]]) { ctx.beginPath(); ctx.arc(cx, cy, 3.5, 0, Math.PI*2); ctx.fill(); }
+    if (len > 0) pill(fmt(len), (ax + bx)/2, (ay + by)/2 - 14);
+  }
+  const b = bounds(rooms);
+  $('overall').innerHTML = b ? `Overall <b>${fmt(b.w)} × ${fmt(b.h)}</b>` : 'No rooms yet';
+  $('zoom').textContent = `${Math.round(cam.s*10)/10} px/ft`;
+  $('empty').style.display = items.length || draft ? 'none' : 'flex';
+}
+
+/* ---------- start ---------- */
+function resize(){
+  const r = wrap.getBoundingClientRect();
+  dpr = window.devicePixelRatio || 1; W = r.width; H = r.height;
+  canvas.width = Math.max(1, Math.round(W*dpr)); canvas.height = Math.max(1, Math.round(H*dpr));
+  if (!camReady && W > 0) { camReady = true; if (!camLoaded) { if (items.length) fitView(); else { cam.ox = W/2; cam.oy = H/2; } } }
+  render();
+}
+load();
+$('snap').value = String([1, 0.5, 0.25, 0.0833333333, 0].find(v => Math.abs(v - snapStep) < 1e-4) ?? 0.5);
+$('dims').textContent = `Dims ${showDims ? 'on' : 'off'}`;
+readColors();
+setTool('select'); renderPanel(); updateUndo();
+new ResizeObserver(resize).observe(wrap);
+}
+</script>
+</body>
+</html>
