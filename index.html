@@ -954,7 +954,7 @@ function loadPlanText(t){
   try {
     const d = JSON.parse(t), list = Array.isArray(d) ? d : d.items;
     if (!Array.isArray(list)) throw 0;
-    const clean = list.filter(i => i && typeof i.id === 'number' && ['room','fixture','door','window'].includes(i.kind));
+    const clean = list.filter(i => i && typeof i.id === 'number' && ['room','fixture','door','window','opening','wall'].includes(i.kind));
     change(() => { items = clean; nextId = Math.max(d.nextId || 0, clean.reduce((m, i) => Math.max(m, i.id), 0) + 1); selId = null; multi = []; });
     fitView(); toast('Plan loaded'); return true;
   } catch(e) { toast("That doesn't look like a saved plan"); return false; }
