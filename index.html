@@ -110,6 +110,7 @@ footer b{color:var(--ink);font-weight:600}
   <button id="fine" title="Move in 1-inch steps (or hold Alt / Option while dragging)">1"</button>
   <div class="sep"></div>
   <div class="group"><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button></div>
+  <button id="pasteClip" title="Paste what you copied (Ctrl+V), even from another plan">Paste</button>
   <button id="dims">Dims on</button>
   <button id="fit" title="Zoom to fit">Fit</button>
   <div class="sep"></div>
@@ -468,6 +469,7 @@ canvas.addEventListener('pointermove', e => {
   }
   fine = e.altKey || fineMode;
   const [wx, wy] = toW(px, py);
+  lastPointerWorld = e.pointerType === 'mouse' ? [wx, wy] : null;
   $('pos').textContent = e.pointerType === 'mouse' ? `x ${fmt(wx)}  y ${fmt(wy)}` : '';
   if (!act) { hover(e, px, py, wx, wy); return; }
   if (!act.moved) { if (Math.hypot(px - act.px, py - act.py) < 3) return; act.moved = true; }
@@ -603,7 +605,7 @@ canvas.addEventListener('dblclick', e => {
   const [px, py] = pos(e), [wx, wy] = toW(px, py), hit = hitTest(wx, wy, 7);
   if (isRect(hit)) { setTool('select'); setSel([hit.id]); const inp = $('f-label'); if (inp) { inp.focus(); inp.select(); } }
 });
-canvas.addEventListener('pointerleave', () => { if (ghost) { ghost = null; requestRender(); } $('pos').textContent = ''; });
+canvas.addEventListener('pointerleave', () => { lastPointerWorld = null; if (ghost) { ghost = null; requestRender(); } $('pos').textContent = ''; });
 
 /* ---------- keyboard ---------- */
 window.addEventListener('keydown', e => {
@@ -617,6 +619,9 @@ window.addEventListener('keydown', e => {
   if (mod && k === 's') { e.preventDefault(); saveProject(); return; }
   if (mod && k === 'o') { e.preventDefault(); $('paste').click(); return; }
   if (mod && k === 'g') { e.preventDefault(); e.shiftKey ? ungroupSel() : groupSel(); return; }
+  if (mod && k === 'c') { if (selIds().length) { e.preventDefault(); copySel(false); } return; }
+  if (mod && k === 'x') { if (selIds().length) { e.preventDefault(); copySel(true); } return; }
+  if (mod && k === 'v') return; // handled by the paste event so the system clipboard can be read
   if (mod && k === 'a') { e.preventDefault(); setTool('select'); setSel(items.filter(isRect).map(i => i.id)); return; }
   if (mod) return;
   if (e.key === 'Alt') { e.preventDefault(); return; }
@@ -730,6 +735,66 @@ function ungroupSel(){
   const ids = selIds(); if (!ids.some(id => (byId(id) || {}).group)) return;
   change(() => { for (const id of ids) { const it = byId(id); if (it) delete it.group; } }); toast('Ungrouped');
 }
+const CLIP_KEY = 'floor-sketch-clip';
+let clipMem = null, lastPointerWorld = null;
+function readClip(){ try { const s = localStorage.getItem(CLIP_KEY); if (s) return JSON.parse(s); } catch(e) {} return clipMem; }
+function updatePasteBtn(){ const c = readClip(); $('pasteClip').disabled = !(c && Array.isArray(c.items) && c.items.length); }
+function copySel(cut){
+  const sel = selIds().map(byId).filter(Boolean); if (!sel.length) return;
+  const list = withContents(sel.filter(i => isRect(i) || isWall(i)));
+  const ids = new Set(list.map(i => i.id));
+  for (const o of items) if (isOpening(o) && ids.has(o.host) && !list.includes(o)) list.push(o);
+  for (const o of sel) if (isOpening(o) && !list.includes(o)) list.push(o);
+  const data = {app:'floor-sketch-clip', version:1, items:JSON.parse(JSON.stringify(list))};
+  clipMem = data;
+  try { localStorage.setItem(CLIP_KEY, JSON.stringify(data)); } catch(e) {}
+  try { navigator.clipboard && navigator.clipboard.writeText(JSON.stringify(data)).catch(() => {}); } catch(e) {}
+  updatePasteBtn();
+  const n = list.filter(i => !isOpening(i)).length || list.length;
+  if (cut) { deleteSel(); toast(`Cut ${n} item${n > 1 ? 's' : ''}`); } else toast(`Copied ${n} item${n > 1 ? 's' : ''}. Paste with Ctrl+V, even in another plan.`);
+}
+function pasteData(data){
+  if (!data || !Array.isArray(data.items) || !data.items.length) { toast('Nothing to paste'); return; }
+  const src = data.items.filter(i => i && typeof i.id === 'number');
+  const shapes = src.filter(i => isRect(i) || isWall(i)), b = bounds(shapes);
+  let dx = 0, dy = 0;
+  if (b) {
+    const [cx, cy] = lastPointerWorld || toW(W/2, H/2);
+    dx = gsnap(cx - (b.x + b.w/2)); dy = gsnap(cy - (b.y + b.h/2));
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) { dx = 1; dy = 1; }
+  }
+  const idMap = {}, gMap = {}, made = [];
+  change(() => {
+    for (const it of shapes) {
+      const c = JSON.parse(JSON.stringify(it)); c.id = nextId++; idMap[it.id] = c.id; delete c.locked;
+      if (c.group) c.group = gMap[c.group] || (gMap[c.group] = nextId++);
+      if (isWall(c)) { c.x1 = r6(c.x1 + dx); c.x2 = r6(c.x2 + dx); c.y1 = r6(c.y1 + dy); c.y2 = r6(c.y2 + dy); }
+      else { c.x = r6(c.x + dx); c.y = r6(c.y + dy); }
+      items.push(c); made.push(c.id);
+    }
+    for (const o of src) {
+      if (!isOpening(o)) continue;
+      const c = {...o, id:nextId++};
+      if (idMap[o.host]) c.host = idMap[o.host];
+      else if (byId(o.host)) c.off = o.off + o.w + 0.5; // a lone door or window pasted into the same plan lands beside the original
+      else continue;
+      items.push(c); made.push(c.id);
+    }
+  });
+  if (!made.length) { toast('Nothing to paste here'); return; }
+  setTool('select');
+  const top = made.filter(id => { const i = byId(id); return isRect(i) || isWall(i); });
+  setSel(top.length ? top : made);
+  toast(`Pasted ${made.length} item${made.length > 1 ? 's' : ''}`);
+}
+document.addEventListener('paste', e => {
+  const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+  let data = null;
+  try { const txt = e.clipboardData && e.clipboardData.getData('text'); const d = txt && JSON.parse(txt); if (d && d.app === 'floor-sketch-clip') data = d; } catch(err) {}
+  e.preventDefault();
+  pasteData(data || readClip());
+});
+window.addEventListener('storage', e => { if (e.key === CLIP_KEY) updatePasteBtn(); });
 function toggleLock(){ const it = byId(selId); if (!isRect(it)) return; change(() => { if (it.locked) delete it.locked; else it.locked = true; }); toast(it.locked ? 'Locked. It can no longer be moved or resized.' : 'Unlocked'); }
 function lockAllRooms(on){ change(() => { for (const r of items) if (r.kind === 'room') { if (on) r.locked = true; else delete r.locked; } }); toast(on ? 'All rooms locked' : 'All rooms unlocked'); }
 function flipSel(k){ const o = byId(selId); if (!o || o.kind !== 'door') return; change(() => { o[k] = o[k] ? 0 : 1; }); }
@@ -785,6 +850,7 @@ const HELP_HTML = `<div class="help">
   <p><b>Tables</b>: dining tables draw their chairs. Change the number under Chairs around it.</p>
   <p><b>Lock</b>: select a room and press Lock (or L). A locked room can't be moved or resized. Dragging across it box-selects with a mouse, or pans on touch.</p>
   <p><b>Fine moves</b>: hold Alt (Option on a Mac) while dragging, or turn on the 1\" button, to move and resize in 1-inch steps. Alt + arrows nudge by an inch.</p>
+  <p><b>Copy and paste</b>: Ctrl+C (or Copy in the panel) copies anything selected, including whole groups, rooms with their furniture, doors and windows. Ctrl+V or Paste drops it where your mouse is, even after opening a different plan or in another tab. Ctrl+X cuts.</p>
   <p><b>Keys</b>: A add furniture, arrows nudge, Ctrl+D duplicate, Ctrl+G group, Ctrl+Shift+G ungroup, Ctrl+A select all, O rotate, L lock, Delete remove, Ctrl+S save.</p>
   <p>Lengths are line to line, like wall centrelines.</p>
   <p><b>Saving</b>: work is kept in this browser automatically. Save keeps a .json file, and Open loads it on any device.</p></div>`;
@@ -811,7 +877,7 @@ function renderPanel(){
     panel.innerHTML = `<div class="phead"><h3>${isGroup ? 'Group' : 'Selection'} · ${list.length} items</h3><button class="done" id="a-done">Done</button></div>
       <p class="help">Overall <b>${b ? `${fmt(b.w)} × ${fmt(b.h)}` : '—'}</b>. Drag any piece to move them together.</p>
       <div class="actions">${isGroup ? '<button id="a-ungroup">Ungroup</button>' : fixCount >= 2 ? '<button id="a-group" class="active">Group</button>' : ''}
-      ${anyLocked ? '' : '<button id="a-rot">Rotate 90°</button><button id="a-fh">Flip ↔</button><button id="a-fv">Flip ↕</button>'}<button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>
+      ${anyLocked ? '' : '<button id="a-rot">Rotate 90°</button><button id="a-fh">Flip ↔</button><button id="a-fv">Flip ↕</button>'}<button id="a-copy">Copy</button><button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>
       <p class="help">${isGroup ? 'Double-click a piece to edit it on its own.' : anyLocked ? 'Some rooms are locked, so this selection can’t move.' : 'Group keeps furniture together, like a table and its chairs or a bed and bedside tables. Rooms aren’t grouped.'}</p>`;
     if ($('a-group')) $('a-group').onclick = groupSel;
     if ($('a-ungroup')) $('a-ungroup').onclick = ungroupSel;
@@ -830,7 +896,7 @@ function renderPanel(){
       ${it.shape === 'L' ? `<div class="field"><label for="f-arm">Arm depth</label><input id="f-arm" value="${esc(fmt(it.arm || 3))}" inputmode="decimal"${dis}></div>` : ''}
       ${it.kind === 'fixture' && ('chairs' in it || /table/i.test(it.label || '')) ? `<div class="field"><label for="f-ch">Chairs around it</label><input id="f-ch" type="number" min="0" max="20" step="1" value="${it.chairs | 0}"></div>` : ''}
       <div class="help"><p>${it.kind === 'room' ? `Area <b>${area(it)} sq ft</b> · ${host.filter(o => o.kind === 'door').length} doors · ${host.filter(o => o.kind === 'window').length} windows` : `Area <b>${area(it)} sq ft</b>`}</p></div>
-      <div class="actions"><button id="a-lock"${lk ? ' class="active"' : ''}>${lk ? 'Unlock' : 'Lock'} <kbd>L</kbd></button>${lk ? '' : '<button id="a-rot">Rotate 90°</button>'}${!lk && it.shape === 'L' ? '<button id="a-fh">Flip ↔</button><button id="a-fv">Flip ↕</button>' : ''}<button id="a-dup">Duplicate</button>${lk ? '' : '<button id="a-del" class="danger">Delete</button>'}</div>
+      <div class="actions"><button id="a-lock"${lk ? ' class="active"' : ''}>${lk ? 'Unlock' : 'Lock'} <kbd>L</kbd></button>${lk ? '' : '<button id="a-rot">Rotate 90°</button>'}${!lk && it.shape === 'L' ? '<button id="a-fh">Flip ↔</button><button id="a-fv">Flip ↕</button>' : ''}<button id="a-copy">Copy</button><button id="a-dup">Duplicate</button>${lk ? '' : '<button id="a-del" class="danger">Delete</button>'}</div>
       ${it.group ? '<p class="help">Part of a group. Tap it once to select the whole group.</p>' : ''}<p class="help">${lk ? 'Locked: it won’t move or resize. Dragging across it box-selects (mouse) or pans (touch). Doors, windows and fixtures inside still move.' : 'Type sizes like 11\'6", 11 6 or 11.5.'}</p>`;
     const lab = $('f-label');
     lab.onfocus = begin;
@@ -849,7 +915,7 @@ function renderPanel(){
     panel.innerHTML = `<div class="phead"><h3>Wall section</h3><button class="done" id="a-done">Done</button></div>
       <div class="field"><label for="f-wl">Length</label><input id="f-wl" value="${esc(fmt(wallLen(it)))}" inputmode="decimal"></div>
       <p class="help">${wallH(it) ? 'Horizontal' : 'Vertical'}${hosted ? ` · ${hosted} opening${hosted > 1 ? 's' : ''}` : ''}. Drag it to move, or drag an end dot to stretch it.</p>
-      <div class="actions"><button id="a-rot">Rotate 90°</button><button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>`;
+      <div class="actions"><button id="a-rot">Rotate 90°</button><button id="a-copy">Copy</button><button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>`;
     bindLen('f-wl', v => { v = Math.max(v, MIN); if (wallH(it)) it.x2 = r6(it.x1 + (it.x2 >= it.x1 ? v : -v)); else it.y2 = r6(it.y1 + (it.y2 >= it.y1 ? v : -v)); }, () => wallLen(it));
     $('a-rot').onclick = () => change(() => { const cx = (it.x1 + it.x2)/2, cy = (it.y1 + it.y2)/2, L = wallLen(it)/2;
       if (wallH(it)) { it.x1 = it.x2 = r6(cx); it.y1 = r6(cy - L); it.y2 = r6(cy + L); } else { it.y1 = it.y2 = r6(cy); it.x1 = r6(cx - L); it.x2 = r6(cx + L); } });
@@ -862,7 +928,7 @@ function renderPanel(){
       <div class="field"><label for="f-ow">Width</label><input id="f-ow" value="${esc(fmt(it.w))}" inputmode="decimal"></div>
       <p class="help">${isWall(r) ? 'On a wall section' : `On the ${sideName} wall of <b>${esc(r ? r.label : '')}</b>`}. Drag it to move it along the wall or to another wall.</p>
       <div class="actions">${it.kind === 'door' ? doorButtons(it) : ''}
-      <button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>
+      <button id="a-copy">Copy</button><button id="a-dup">Duplicate</button><button id="a-del" class="danger">Delete</button></div>
       <p class="help">${it.kind === 'opening' ? OPEN_TIP : DOOR_TIP}</p>`;
     bindLen('f-ow', v => { it.w = v; }, () => it.w);
     if (it.kind === 'door') {
@@ -894,6 +960,8 @@ function bindLen(id, set, get){
 for (const b of document.querySelectorAll('#tools button')) b.onclick = () => setTool(b.dataset.tool);
 $('multi').onclick = () => { multiMode = !multiMode; $('multi').classList.toggle('active', multiMode); if (tool !== 'select') setTool('select'); $('hint').textContent = multiMode ? 'Multi-select: tap pieces to add or remove, drag empty space to box-select' : HINTS.select; toast(multiMode ? 'Multi-select on' : 'Multi-select off'); };
 $('fine').onclick = () => { fineMode = !fineMode; $('fine').classList.toggle('active', fineMode); toast(fineMode ? 'Inch steps on' : 'Inch steps off'); };
+$('pasteClip').onclick = () => pasteData(readClip());
+panel.addEventListener('click', e => { if (e.target.closest && e.target.closest('#a-copy')) copySel(false); });
 $('add').onclick = openAdd; $('fab').onclick = openAdd; $('help').onclick = openHelp;
 $('undo').onclick = undo; $('redo').onclick = redo; $('fit').onclick = fitView;
 $('snap').onchange = e => { snapStep = parseFloat(e.target.value); save(); };
@@ -1226,7 +1294,7 @@ load();
 $('snap').value = String([1, 0.5, 0.25, 0.0833333333, 0].find(v => Math.abs(v - snapStep) < 1e-4) ?? 0.5);
 $('dims').textContent = `Dims ${showDims ? 'on' : 'off'}`;
 readColors();
-setTool('select'); renderPanel(); updateUndo();
+setTool('select'); renderPanel(); updateUndo(); updatePasteBtn();
 new ResizeObserver(resize).observe(wrap);
 }
 </script>
